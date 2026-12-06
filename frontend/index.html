@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en" class="">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinical Pharmacy AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <!-- Custom Animations & Markdown Styling -->
+    <style>
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in-up {
+            animation: fadeInUp 0.3s ease-out forwards;
+        }
+        
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .modal-enter {
+            animation: popIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* MARKDOWN TABLE & TYPOGRAPHY STYLING */
+        .message-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+            font-size: 0.875rem;
+            display: block;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+        .message-content th, .message-content td {
+            border: 1px solid #d1d5db;
+            padding: 0.5rem 0.75rem;
+            text-align: left;
+            vertical-align: top;
+        }
+        .message-content th {
+            background-color: #f3f4f6;
+            font-weight: 600;
+        }
+        .dark .message-content th, .dark .message-content td {
+            border-color: #4b5563;
+        }
+        .dark .message-content th {
+            background-color: #374151;
+        }
+        .message-content ul, .message-content ol {
+            margin-left: 1.5rem;
+            margin-bottom: 0.75rem;
+            list-style-type: disc;
+        }
+        .message-content p {
+            margin-bottom: 0.75rem;
+        }
+        .message-content h1, .message-content h2, .message-content h3 {
+            font-weight: bold;
+            margin-top: 1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Custom Scrollbar for Textarea */
+        #chat-input::-webkit-scrollbar, .editable-prescription-text::-webkit-scrollbar {
+            width: 6px;
+        }
+        #chat-input::-webkit-scrollbar-thumb, .editable-prescription-text::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 10px;
+        }
+        .dark #chat-input::-webkit-scrollbar-thumb, .dark .editable-prescription-text::-webkit-scrollbar-thumb {
+            background-color: #4b5563;
+        }
+    </style>
+
+    <script>
+        // Load Theme on Start
+        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 h-screen flex items-center justify-center font-sans overflow-hidden transition-colors duration-300">
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-xl w-96 z-50 transition-colors duration-300 modal-enter">
+        <div class="text-center mb-8">
+            <i class="fa-solid fa-pills text-4xl text-blue-600 dark:text-blue-400 mb-2"></i>
+            <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100">Clinical AI Chatbot</h1>
+            <p class="text-sm text-gray-500 dark:text-gray-400">Hospital & Perioperative Scope</p>
+        </div>
+        
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Username</label>
+                <input type="text" id="username" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white" placeholder="pharm_test4">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Password</label>
+                <input type="password" id="password" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white" placeholder="SecurePass123">
+            </div>
+            <button onclick="login()" class="w-full bg-blue-600 text-white p-2 rounded-lg hover:bg-blue-700 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">Login</button>
+            <p id="login-error" class="text-red-500 text-sm text-center hidden"></p>
+        </div>
+    </div>
+
+    <!-- MAIN APP CONTAINER (With Sidebar) -->
+    <div id="chat-screen" class="hidden w-full max-w-6xl h-screen md:h-[95vh] bg-white dark:bg-gray-800 md:rounded-2xl shadow-xl flex overflow-hidden transition-colors duration-300 relative">
+        
+        <!-- SIDEBAR BACKDROP (For Mobile) -->
+        <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black bg-opacity-50 z-40 hidden md:hidden transition-opacity duration-300"></div>
+
+        <!-- SIDEBAR (Left Side) -->
+        <div id="sidebar" class="absolute md:relative z-50 h-full w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 flex flex-col transition-all duration-300 ease-in-out transform -translate-x-full md:translate-x-0 overflow-hidden">
+            <div class="p-4 border-b border-gray-200 dark:border-gray-700">
+                <!-- New Chat Button -->
+                <button onclick="startNewChat()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
+                    <i class="fa-solid fa-plus"></i> New Chat
+                </button>
+                
+                <!-- Case Solver Button -->
+                <button id="btn-case-solver" onclick="document.getElementById('case-assessment-modal').classList.remove('hidden')" class="w-full mt-2 bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-lg flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
+                    <i class="fa-solid fa-stethoscope"></i> Case Solver
+                </button>
+            </div>
+            
+            <!-- Chat History List -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-2" id="chat-history-list">
+                <p class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-2">Recent Chats</p>
+                <div class="text-gray-500 text-sm text-center mt-10">No previous chats</div>
+            </div>
+
+            <!-- Logout Button in Sidebar -->
+            <div class="p-4 border-t border-gray-200 dark:border-gray-700">
+                <button onclick="logout()" class="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
+                    <i class="fa-solid fa-right-from-bracket mr-1"></i> Logout
+                </button>
+            </div>
+        </div>
+
+        <!-- MAIN CHAT AREA (Right Side) -->
+        <div class="flex-1 flex flex-col bg-gray-50 dark:bg-gray-900 h-full relative transition-colors duration-300 w-full overflow-hidden">
+            
+            <!-- Header -->
+            <div class="bg-blue-600 dark:bg-blue-800 text-white p-4 flex justify-between items-center shadow-md z-10 transition-colors duration-300">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="text-white hover:text-gray-200 transition text-lg hover:scale-110 active:scale-95 duration-200">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-lg font-bold"><i class="fa-solid fa-robot mr-1"></i>Clinical AI Assistant</h2>
+                        <p class="text-xs text-blue-200 dark:text-blue-300 hidden sm:block">Indoor & Post-Op Medications</p>
+                    </div>
+                </div>
+                
+                <div class="flex gap-2 items-center">
+                    <button onclick="toggleDarkMode()" class="text-white hover:text-yellow-300 transition text-lg mr-2 hover:scale-110 active:scale-95 duration-200" title="Toggle Dark Mode">
+                        <i id="theme-icon" class="fa-solid fa-moon"></i>
+                    </button>
+
+                    <!-- Upload Rx Button -->
+                    <button id="btn-upload-rx" onclick="document.getElementById('prescription-upload').click()" class="text-sm bg-white text-blue-600 px-3 py-1 rounded hover:bg-gray-100 transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-sm duration-200">
+                        <i class="fa-solid fa-upload"></i> <span class="hidden sm:inline">Upload Rx</span>
+                    </button>
+                    <input type="file" id="prescription-upload" accept="image/*" class="hidden" onchange="uploadPrescription(event)">
+                </div>
+            </div>
+
+            <!-- Chat Area -->
+            <div id="chat-box" class="flex-1 p-4 overflow-y-auto space-y-4">
+                <!-- Messages will load here -->
+            </div>
+
+            <!-- Input Area -->
+            <div class="p-4 bg-white dark:bg-gray-800 border-t dark:border-gray-700 transition-colors duration-300">
+                <div class="flex gap-2 items-end">
+                    <textarea id="chat-input" rows="1" onkeydown="handleEnter(event)" oninput="autoResizeTextarea(this)" class="flex-1 p-3 border dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white transition-shadow duration-200 resize-none overflow-y-auto" style="max-height: 120px;" placeholder="Type your clinical query here... (Shift+Enter for new line)"></textarea>
+                    
+                    <button onclick="startVoiceRecognition()" id="mic-btn" class="bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200 px-4 py-3 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500 transition-transform hover:scale-105 active:scale-95 duration-200">
+                        <i class="fa-solid fa-microphone"></i>
+                    </button>
+
+                    <button onclick="sendMessage()" class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200 shadow-md">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+                <p class="text-xs text-center text-gray-400 mt-2">⚠️ AI can make mistakes. Verify clinical data.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= CUSTOM DELETE MODAL ================= -->
+    <div id="delete-modal" class="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 hidden backdrop-blur-sm transition-opacity">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 w-96 shadow-2xl modal-enter">
+            <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2">This chat can't be recovered.</h3>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">Share links from it will be disabled.</p>
+            
+            <div class="flex justify-end gap-3">
+                <button onclick="closeDeleteModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition-transform active:scale-95 duration-200">
+                    Cancel
+                </button>
+                <button onclick="executeDelete()" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-700 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
+                    Delete chat
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= CUSTOM RENAME MODAL ================= -->
+    <div id="rename-modal" class="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 hidden backdrop-blur-sm transition-opacity">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 w-96 shadow-2xl modal-enter">
+            <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">Rename Chat</h3>
+            <input type="text" id="rename-input" class="w-full p-2 mb-4 border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white transition-shadow duration-200">
+            
+            <div class="flex justify-end gap-3">
+                <button onclick="closeRenameModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition-transform active:scale-95 duration-200">
+                    Cancel
+                </button>
+                <button onclick="executeRename()" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
+                    Save
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= CLINICAL CASE ASSESSMENT MODAL ================= -->
+    <div id="case-assessment-modal" class="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 z-50 hidden backdrop-blur-sm transition-opacity overflow-y-auto">
+        <div class="flex min-h-full items-center justify-center p-4 sm:p-6">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 w-full max-w-2xl shadow-2xl modal-enter my-8">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100">Clinical Case Assessment</h3>
+                    <button onclick="document.getElementById('case-assessment-modal').classList.add('hidden')" class="text-gray-500 hover:text-red-500 transition-colors">
+                        <i class="fa-solid fa-xmark text-xl"></i>
+                    </button>
+                </div>
+
+                <form id="assessment-form" onsubmit="submitAssessment(event)" class="space-y-4">
+                    <!-- Patient information -->
+                    <div class="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg border dark:border-gray-600">
+                        <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300 mb-3 border-b pb-2 dark:border-gray-600">Patient information</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Age</label>
+                                <input type="number" id="assess-age" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="65" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Surgery type</label>
+                                <select id="assess-surgery" onchange="toggleOtherSurgeryInput()" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white">
+                                    <option value="Abdominal surgery">Abdominal surgery</option>
+                                    <option value="Orthopedic surgery">Orthopedic surgery</option>
+                                    <option value="Cardiac surgery">Cardiac surgery</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                                <input type="text" id="assess-surgery-other" class="mt-2 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white hidden" placeholder="Specify surgery type...">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kidney Condition -->
+                    <div class="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg border dark:border-gray-600">
+                        <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300 mb-3 border-b pb-2 dark:border-gray-600">Kidney condition</h4>
+                        <div class="space-y-2 text-sm text-gray-700 dark:text-gray-300">
+                            <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="kidney" value="Chronic Kidney Disease (CKD)" checked class="text-blue-600"> Chronic Kidney Disease (CKD)</label>
+                            <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="kidney" value="Acute Kidney Injury (AKI)" class="text-blue-600"> Acute Kidney Injury (AKI)</label>
+                            <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="kidney" value="CKD with AKI" class="text-blue-600"> CKD with AKI</label>
+                            <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="kidney" value="Not sure" class="text-blue-600"> Not sure</label>
+                        </div>
+                    </div>
+
+                    <!-- Labs & Dialysis -->
+                    <div class="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg border dark:border-gray-600">
+                        <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300 mb-3 border-b pb-2 dark:border-gray-600">Labs & Dialysis</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Serum creatinine (with unit)</label>
+                                <input type="text" id="assess-creatinine" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="e.g. 2.1 mg/dL">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">eGFR</label>
+                                <input type="text" id="assess-egfr" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="e.g. 25 mL/min/1.73m²">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">Dialysis?</label>
+                            <div class="flex gap-4 text-sm text-gray-700 dark:text-gray-300">
+                                <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="dialysis" value="Yes" class="text-blue-600"> Yes</label>
+                                <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="dialysis" value="No" checked class="text-blue-600"> No</label>
+                                <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="dialysis" value="Unknown" class="text-blue-600"> Unknown</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Medicines & Details -->
+                    <div class="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg border dark:border-gray-600">
+                         <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300 mb-3 border-b pb-2 dark:border-gray-600">Medications & Details</h4>
+                         <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Current post op medicines</label>
+                                <textarea id="assess-medicines" rows="2" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="Medicine name, dose and frequency"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Other details (optional)</label>
+                                <textarea id="assess-other" rows="2" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="Weight, potassium, urine output, creatinine trend, allergies, etc."></textarea>
+                            </div>
+                         </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-md flex justify-center items-center gap-2">
+                        <i class="fa-solid fa-stethoscope"></i> Assess Patient Case
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <!-- ================================================================== -->
+
+    <script>
+        const API_URL = "http://127.0.0.1:8001";
+        let currentConversationId = null;
+        let chatIdToDelete = null;
+        let chatIdToRename = null;
+
+        // ---------------- Textarea Auto-Resize & Enter Key Logic ----------------
+        function autoResizeTextarea(textarea) {
+            textarea.style.height = 'auto'; 
+            textarea.style.height = textarea.scrollHeight + 'px'; 
+        }
+
+        function handleEnter(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault(); 
+                sendMessage();
+            }
+        }
+
+        // ---------------- Dynamic Greeting Logic ----------------
+        function getGreetingMessage(role) {
+            const greetings = {
+                'Nurse': 'Hello Nurse! I am your Clinical AI Assistant. How can I help you with dosage verification, drug interactions, or post-operative care today?',
+                'Doctor': 'Welcome Doctor! I am ready to assist you with clinical case assessments, medication safety reviews, and therapeutic recommendations.',
+                'Pharmacist': 'Welcome Pharmacist! You can upload prescriptions for OCR extraction, solve clinical cases, or ask about medication interactions.',
+                'Pharm-D Student': 'Welcome Pharm-D Student! I am here to help you explore clinical pharmacy concepts, analyze case studies, and learn about medications safely.'
+            };
+            return greetings[role] || 'Hi! I am your Clinical Pharmacy AI. Ask me about indoor, perioperative, or post-operative medications.';
+        }
+
+        function renderGreeting(role) {
+            const chatBox = document.getElementById("chat-box");
+            if (chatBox.innerHTML.trim() === "" || chatBox.innerHTML.includes("Hi! I am your Clinical Pharmacy AI.")) {
+                const greeting = getGreetingMessage(role);
+                chatBox.innerHTML = `
+                    <div class="flex items-start animate-fade-in-up">
+                        <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg p-3 max-w-[80%] shadow-sm transition-colors duration-300">
+                            <p class="text-sm text-gray-800 dark:text-gray-200">${greeting}</p>
+                            <p class="text-xs text-gray-400 mt-1">AI Assistant</p>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // ---------------- RBAC Logic ----------------
+        function applyRolePermissions(role) {
+            if (!role) return; 
+
+            const btnCaseSolver = document.getElementById('btn-case-solver');
+            const btnUploadRx = document.getElementById('btn-upload-rx');
+
+            btnCaseSolver.classList.remove('hidden');
+            btnUploadRx.classList.remove('hidden');
+
+            if (role === 'Nurse') {
+                btnCaseSolver.classList.add('hidden');
+                btnUploadRx.classList.add('hidden');
+            } 
+            else if (role === 'Doctor') {
+                btnUploadRx.classList.add('hidden');
+            }
+
+            renderGreeting(role);
+        }
+
+        async function fetchUserRole() {
+            const token = localStorage.getItem("token");
+            if (!token) return null;
+
+            try {
+                const response = await fetch(`${API_URL}/auth/me`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem("user_role", data.role); 
+                    applyRolePermissions(data.role);
+                    return data.role;
+                }
+            } catch (err) {
+                console.error("Failed to fetch user role");
+            }
+            return null;
+        }
+
+        // ---------------- Dark Mode Logic ----------------
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+                icon.classList.remove('fa-sun');
+                icon.classList.add('fa-moon');
+            } else {
+                html.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+                icon.classList.remove('fa-moon');
+                icon.classList.add('fa-sun');
+            } 
+        }
+        if (document.documentElement.classList.contains('dark')) {
+            document.getElementById('theme-icon').classList.remove('fa-moon');
+            document.getElementById('theme-icon').classList.add('fa-sun');
+        }
+
+        // ---------------- Sidebar Toggle ----------------
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            
+            if (window.innerWidth < 768) {
+                if (sidebar.classList.contains('-translate-x-full')) {
+                    sidebar.classList.remove('-translate-x-full');
+                    backdrop.classList.remove('hidden');
+                } else {
+                    sidebar.classList.add('-translate-x-full');
+                    backdrop.classList.add('hidden');
+                }
+            } else {
+                if (sidebar.classList.contains('md:w-0')) {
+                    sidebar.classList.remove('md:w-0', 'md:opacity-0', 'md:-translate-x-full');
+                } else {
+                    sidebar.classList.add('md:w-0', 'md:opacity-0', 'md:-translate-x-full');
+                }
+            }
+        }
+
+        // ---------------- Toggle Custom Surgery Input ----------------
+        function toggleOtherSurgeryInput() {
+            const surgerySelect = document.getElementById('assess-surgery');
+            const otherInput = document.getElementById('assess-surgery-other');
+            
+            if (surgerySelect.value === 'Other') {
+                otherInput.classList.remove('hidden');
+                otherInput.focus();
+            } else {
+                otherInput.classList.add('hidden');
+                otherInput.value = ''; 
+            }
+        }
+
+        // ---------------- Speech Recognition (Voice) Setup ----------------
+        let recognition;
+        let isListening = false;
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US'; 
+
+            recognition.onstart = function() {
+                isListening = true;
+                document.getElementById('mic-btn').classList.add('bg-red-500', 'text-white');
+                document.getElementById('mic-btn').classList.remove('bg-gray-200', 'text-gray-700', 'dark:bg-gray-600', 'dark:text-gray-200');
+            };
+
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript;
+                const inputField = document.getElementById('chat-input');
+                inputField.value += transcript;
+                autoResizeTextarea(inputField); // Resize after adding text
+            };
+
+            recognition.onend = function() {
+                isListening = false;
+                document.getElementById('mic-btn').classList.remove('bg-red-500', 'text-white');
+                document.getElementById('mic-btn').classList.add('bg-gray-200', 'text-gray-700', 'dark:bg-gray-600', 'dark:text-gray-200');
+            };
+        }
+
+        function startVoiceRecognition() {
+            if (recognition) {
+                if (isListening) recognition.stop();
+                else recognition.start();
+            } else {
+                alert("Voice recognition is not supported in this browser. Please use Chrome or Edge.");
+            }
+        }
+
+        // ---------------- Login & Logout ----------------
+        async function login() {
+            const username = document.getElementById("username").value;
+            const password = document.getElementById("password").value;
+            const errorDiv = document.getElementById("login-error");
+
+            try {
+                const response = await fetch(`${API_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem("token", data.access_token);
+                    
+                    document.getElementById("login-screen").classList.add("hidden");
+                    document.getElementById("chat-screen").classList.remove("hidden");
+                    
+                    await fetchUserRole();
+                    loadChatHistory();
+                } else {
+                    errorDiv.textContent = "Invalid credentials";
+                    errorDiv.classList.remove("hidden");
+                }
+            } catch (err) {
+                errorDiv.textContent = "Server error. Check backend.";
+                errorDiv.classList.remove("hidden");
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user_role");
+            document.getElementById("chat-screen").classList.add("hidden");
+            document.getElementById("login-screen").classList.remove("hidden");
+            currentConversationId = null;
+            document.getElementById("chat-box").innerHTML = ""; 
+        }
+
+        if (localStorage.getItem("token")) {
+            document.getElementById("login-screen").classList.add("hidden");
+            document.getElementById("chat-screen").classList.remove("hidden");
+            fetchUserRole(); 
+            loadChatHistory();
+        }
+
+        // ---------------- Chat History Logic ----------------
+        async function loadChatHistory() {
+            const token = localStorage.getItem("token");
+            if (!token) return;
+            
+            try {
+                const response = await fetch(`${API_URL}/chat/history`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const conversations = await response.json();
+                    const listDiv = document.getElementById("chat-history-list");
+                    
+                    if (conversations.length === 0) {
+                        listDiv.innerHTML = '<p class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-2">Recent Chats</p><div class="text-gray-500 text-sm text-center mt-10">No previous chats</div>';
+                        return;
+                    }
+
+                    let html = '<p class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-2">Recent Chats</p>';
+                    conversations.forEach(conv => {
+                        html += `
+                            <div class="group flex justify-between items-center p-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors cursor-pointer" onclick="loadConversation(${conv.id})">
+                                <div class="truncate flex-1" title="${conv.title}">
+                                    <i class="fa-regular fa-message mr-2"></i> ${conv.title}
+                                </div>
+                                <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity px-1">
+                                    <button onclick="event.stopPropagation(); openRenameModal(${conv.id}, '${conv.title.replace(/'/g, "\\'")}')" class="text-gray-400 hover:text-blue-500 px-1 hover:scale-110 active:scale-90 transition-transform" title="Rename Chat">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button onclick="event.stopPropagation(); openDeleteModal(${conv.id})" class="text-gray-400 hover:text-red-500 px-1 hover:scale-110 active:scale-90 transition-transform" title="Delete Chat">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    listDiv.innerHTML = html;
+                }
+            } catch (err) {
+                console.error("Failed to load history");
+            }
+        }
+
+        async function loadConversation(id) {
+            const token = localStorage.getItem("token");
+            if (!token) return;
+            
+            currentConversationId = id;
+            const chatBox = document.getElementById("chat-box");
+            chatBox.innerHTML = ""; 
+
+            if (window.innerWidth < 768) {
+                const sidebar = document.getElementById('sidebar');
+                const backdrop = document.getElementById('sidebar-backdrop');
+                if (!sidebar.classList.contains('-translate-x-full')) {
+                    sidebar.classList.add('-translate-x-full');
+                    backdrop.classList.add('hidden');
+                }
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/chat/history/${id}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const messages = await response.json();
+                    messages.forEach(msg => {
+                        appendMessage(msg.content, msg.sender === 'user' ? 'user' : 'ai', false, false);
+                    });
+                }
+            } catch (err) {
+                console.error("Failed to load conversation");
+            }
+        }
+
+        // ---------------- CUSTOM DELETE MODAL LOGIC ----------------
+        function openDeleteModal(id) {
+            chatIdToDelete = id;
+            document.getElementById('delete-modal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            chatIdToDelete = null;
+            document.getElementById('delete-modal').classList.add('hidden');
+        }
+
+        async function executeDelete() {
+            if (!chatIdToDelete) return;
+            
+            const token = localStorage.getItem("token");
+            try {
+                const response = await fetch(`${API_URL}/chat/history/${chatIdToDelete}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (response.ok) {
+                    if (currentConversationId === chatIdToDelete) {
+                        startNewChat();
+                    }
+                    loadChatHistory();
+                } else {
+                    alert("Failed to delete chat.");
+                }
+            } catch (err) {
+                alert("Error deleting chat.");
+            } finally {
+                closeDeleteModal();
+            }
+        }
+
+        // ---------------- CUSTOM RENAME MODAL LOGIC ----------------
+        function openRenameModal(id, currentTitle) {
+            chatIdToRename = id;
+            document.getElementById('rename-input').value = currentTitle;
+            document.getElementById('rename-modal').classList.remove('hidden');
+            document.getElementById('rename-input').focus();
+        }
+
+        function closeRenameModal() {
+            chatIdToRename = null;
+            document.getElementById('rename-modal').classList.add('hidden');
+        }
+
+        async function executeRename() {
+            const newTitle = document.getElementById('rename-input').value.trim();
+            if (!newTitle || !chatIdToRename) return;
+
+            const token = localStorage.getItem("token");
+            try {
+                const response = await fetch(`${API_URL}/chat/history/${chatIdToRename}`, {
+                    method: 'PUT',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}` 
+                    },
+                    body: JSON.stringify({ title: newTitle })
+                });
+                
+                if (response.ok) {
+                    loadChatHistory();
+                } else {
+                    alert("Failed to rename chat.");
+                }
+            } catch (err) {
+                alert("Error renaming chat.");
+            } finally {
+                closeRenameModal();
+            }
+        }
+
+        // ---------------- Send Message ----------------
+        async function sendMessage() {
+            const input = document.getElementById("chat-input");
+            const message = input.value.trim();
+            if (!message) return;
+            
+            input.value = "";
+            input.style.height = 'auto'; 
+
+            await processMessage(message);
+        }
+
+        async function processMessage(message) {
+            const token = localStorage.getItem("token");
+            if (!token) return logout();
+
+            appendMessage(message, "user");
+            const loadingId = appendMessage("Thinking...", "ai", true, false);
+
+            try {
+                const response = await fetch(`${API_URL}/chat/ask`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ 
+                        query: message, 
+                        chat_history: [],
+                        conversation_id: currentConversationId 
+                    })
+                });
+
+                const data = await response.json();
+                document.getElementById(loadingId).remove();
+
+                if (response.ok) {
+                    currentConversationId = data.conversation_id;
+                    appendMessage(data.answer, "ai");
+                    loadChatHistory();
+                } else {
+                    appendMessage("Error: " + (data.detail || "Failed to get response"), "ai");
+                }
+            } catch (err) {
+                document.getElementById(loadingId).remove();
+                appendMessage("Error connecting to server.", "ai");
+            }
+        }
+
+        // ---------------- UI Helpers ----------------
+        function appendMessage(text, sender, isLoading = false, animate = true) {
+            const chatBox = document.getElementById("chat-box");
+            const messageDiv = document.createElement("div");
+            const id = "msg-" + Date.now() + Math.floor(Math.random() * 100);
+            messageDiv.id = id;
+            
+            if (sender === "user") {
+                messageDiv.className = "flex items-start justify-end group relative mb-2 animate-fade-in-up";
+                messageDiv.innerHTML = `
+                    <div class="relative max-w-[80%]">
+                        <div class="bg-blue-600 text-white rounded-lg p-3 shadow-sm">
+                            <p class="text-sm message-content whitespace-pre-wrap">${text}</p>
+                        </div>
+                        ${!isLoading ? `
+                        <div class="absolute -left-16 top-1/2 transform -translate-y-1/2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity px-2">
+                            <button onclick="editMessage('${id}')" class="text-gray-400 hover:text-blue-500 hover:scale-110 active:scale-90 transition-transform" title="Edit Prompt">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button onclick="copyText('${id}', this)" class="text-gray-400 hover:text-blue-500 hover:scale-110 active:scale-90 transition-transform" title="Copy Prompt">
+                                <i class="fa-solid fa-copy"></i>
+                            </button>
+                        </div>` : ''}
+                    </div>
+                `;
+            } else {
+                messageDiv.className = "flex items-start group relative mb-2 animate-fade-in-up";
+                messageDiv.innerHTML = `
+                    <div class="relative max-w-[80%] w-full">
+                        <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg p-3 shadow-sm transition-colors duration-300">
+                            <div class="text-sm text-gray-800 dark:text-gray-200 message-content">${isLoading ? '<i class="fa-solid fa-spinner fa-spin"></i> ' + text : marked.parse(text)}</div>
+                            <p class="text-xs text-gray-400 mt-1">AI Assistant</p>
+                        </div>
+                        ${!isLoading ? `
+                        <div class="absolute -right-16 top-1/2 transform -translate-y-1/2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity px-2">
+                            <button onclick="copyText('${id}', this)" class="text-gray-400 hover:text-blue-500 hover:scale-110 active:scale-90 transition-transform" title="Copy Response">
+                                <i class="fa-solid fa-copy"></i>
+                            </button>
+                        </div>` : ''}
+                    </div>
+                `;
+            }
+            
+            chatBox.appendChild(messageDiv);
+            if (animate) chatBox.scrollTop = chatBox.scrollHeight;
+            return id;
+        }
+
+        function editMessage(id) {
+            const msgDiv = document.getElementById(id);
+            const text = msgDiv.querySelector('.message-content').innerText;
+            const inputField = document.getElementById("chat-input");
+            inputField.value = text;
+            autoResizeTextarea(inputField); // Resize on edit
+            msgDiv.remove(); 
+            inputField.focus();
+        }
+
+        function copyText(id, btnElement) {
+            const msgDiv = document.getElementById(id);
+            const text = msgDiv.querySelector('.message-content').innerText;
+            
+            navigator.clipboard.writeText(text).then(() => {
+                const icon = btnElement.querySelector('i');
+                const originalClass = icon.className;
+                
+                icon.className = 'fa-solid fa-check text-green-500 scale-110 transition-transform';
+                
+                setTimeout(() => {
+                    icon.className = originalClass;
+                }, 2000);
+
+            }).catch(err => {
+                console.error("Failed to copy: ", err);
+            });
+        }
+
+        function startNewChat() {
+            currentConversationId = null;
+            const chatBox = document.getElementById("chat-box");
+            
+            const role = localStorage.getItem("user_role");
+            const greeting = getGreetingMessage(role);
+
+            chatBox.innerHTML = `
+                <div class="flex items-start animate-fade-in-up">
+                    <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg p-3 max-w-[80%] shadow-sm transition-colors duration-300">
+                        <p class="text-sm text-gray-800 dark:text-gray-200">${greeting}</p>
+                        <p class="text-xs text-gray-400 mt-1">AI Assistant</p>
+                    </div>
+                </div>
+            `;
+            
+            if (window.innerWidth < 768) {
+                const sidebar = document.getElementById('sidebar');
+                const backdrop = document.getElementById('sidebar-backdrop');
+                if (!sidebar.classList.contains('-translate-x-full')) {
+                    sidebar.classList.add('-translate-x-full');
+                    backdrop.classList.add('hidden');
+                }
+            }
+        }
+
+        // ================= UPDATED UPLOAD PRESCRIPTION (Professional UI + EDITABLE) =================
+        async function uploadPrescription(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const token = localStorage.getItem("token");
+            if (!token) return logout();
+
+            const loadingId = appendMessage("Extracting text from prescription image...", "ai", true, false);
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            try {
+                const response = await fetch(`${API_URL}/prescriptions/upload`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+
+                const data = await response.json();
+                document.getElementById(loadingId).remove();
+
+                if (response.ok) {
+                    renderPrescriptionCard(data);
+                } else {
+                    appendMessage("Error: " + (data.detail || "Failed to extract text"), "ai");
+                }
+            } catch (err) {
+                document.getElementById(loadingId).remove();
+                appendMessage("Error uploading file.", "ai");
+            }
+            
+            event.target.value = ''; 
+        }
+
+        // Naya Function: Professional Prescription Card (Editable) render karne ke liye
+        function renderPrescriptionCard(data) {
+            const chatBox = document.getElementById("chat-box");
+            const messageDiv = document.createElement("div");
+            messageDiv.className = "flex items-start mb-4 animate-fade-in-up w-full";
+            
+            // Card ko wrapper class dein taake query kar sakein
+            messageDiv.innerHTML = `
+                <div class="prescription-card w-full max-w-[95%] bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    
+                    <!-- Header -->
+                    <div class="bg-blue-50 dark:bg-gray-800 p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                        <div class="flex items-center gap-2 text-blue-700 dark:text-blue-400 font-bold">
+                            <div class="bg-blue-100 dark:bg-blue-900 p-2 rounded-lg">
+                                <i class="fa-solid fa-file-prescription text-lg"></i>
+                            </div>
+                            <span>Prescription Extracted Successfully</span>
+                        </div>
+                        <span class="text-xs font-semibold text-gray-500 bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">ID: #${data.prescription_id}</span>
+                    </div>
+
+                    <!-- Privacy Warning -->
+                    <div class="bg-amber-50 dark:bg-yellow-900/20 p-3 border-l-4 border-amber-400 dark:border-amber-600 flex items-start gap-3">
+                        <i class="fa-solid fa-shield-halved text-amber-500 mt-0.5 text-lg"></i>
+                        <p class="text-xs text-amber-800 dark:text-amber-200 leading-relaxed font-medium">
+                            <strong>Action Required:</strong> Please remove any sensitive patient details (like Name, MRN) from the text box below before analyzing. ${data.privacy_warning.replace('⚠️ ', '')}
+                        </p>
+                    </div>
+
+                    <!-- Editable Text Content -->
+                    <div class="p-5 bg-gray-50 dark:bg-gray-900/50">
+                        <div class="flex justify-between items-center mb-2">
+                            <h4 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                                <i class="fa-solid fa-pen-to-square"></i> Editable Extracted Text
+                            </h4>
+                            <span class="text-[10px] text-gray-400 italic">You can fix OCR errors here</span>
+                        </div>
+                        <textarea class="editable-prescription-text w-full bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 text-sm font-mono text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all resize-y min-h-[200px]" spellcheck="false">${data.extracted_text}</textarea>
+                    </div>
+
+                    <!-- Action Button -->
+                    <div class="p-4 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700 flex justify-end">
+                        <button onclick="analyzePrescription(this)" class="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-5 py-2.5 rounded-lg text-sm font-bold transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2 shadow-md">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Analyze Corrected Prescription
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            chatBox.appendChild(messageDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // Naya Function: Analyze button click hone par (Reads from textarea)
+        function analyzePrescription(btnElement) {
+            // Card ke andar wala textarea dhoondein
+            const card = btnElement.closest('.prescription-card');
+            const textarea = card.querySelector('.editable-prescription-text');
+            
+            // Textarea se updated text lein
+            const extractedText = textarea.value.trim();
+
+            if (!extractedText) {
+                alert("Prescription text is empty. Please add some text to analyze.");
+                return;
+            }
+
+            const prompt = `Please analyze this medical prescription in detail. Provide a clinical review including medication safety, potential drug interactions, and recommendations:\n\n${extractedText}`;
+            
+            // Button ko disable karein taake double click na ho
+            btnElement.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...';
+            btnElement.disabled = true;
+            btnElement.classList.add('opacity-75', 'cursor-not-allowed');
+
+            // Direct AI ko bhej dein
+            processMessage(prompt);
+        }
+        // ================================================================================
+
+        // ---------------- CLINICAL CASE ASSESSMENT LOGIC ----------------
+        function submitAssessment(event) {
+            event.preventDefault(); 
+
+            const age = document.getElementById('assess-age').value;
+            const surgerySelect = document.getElementById('assess-surgery').value;
+            const surgeryOther = document.getElementById('assess-surgery-other').value;
+            
+            let surgery = surgerySelect;
+            if (surgerySelect === 'Other' && surgeryOther.trim() !== '') {
+                surgery = surgeryOther.trim();
+            }
+
+            const kidney = document.querySelector('input[name="kidney"]:checked').value;
+            const creatinine = document.getElementById('assess-creatinine').value || 'Not provided';
+            const egfr = document.getElementById('assess-egfr').value || 'Not provided';
+            const dialysis = document.querySelector('input[name="dialysis"]:checked').value;
+            const medicines = document.getElementById('assess-medicines').value || 'None listed';
+            const other = document.getElementById('assess-other').value || 'None';
+
+            const queryText = `**Clinical Case Assessment Request:**\n- **Age:** ${age}\n- **Surgery Type:** ${surgery}\n- **Kidney Condition:** ${kidney}\n- **Serum Creatinine:** ${creatinine}\n- **eGFR:** ${egfr}\n- **Dialysis:** ${dialysis}\n- **Current Post-Op Medicines:** ${medicines}\n- **Other Details:** ${other}\n\n**Instruction:** Please analyze this clinical case. Provide a medication safety review based on the patient's kidney function, suggest dose adjustments if necessary, and give clinical recommendations.`;
+
+            document.getElementById('case-assessment-modal').classList.add('hidden');
+            document.getElementById('assessment-form').reset();
+            document.getElementById('assess-surgery-other').classList.add('hidden');
+
+            processMessage(queryText);
+        }
+    </script>
+</body>
+</html>
