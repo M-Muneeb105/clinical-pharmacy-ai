@@ -329,7 +329,8 @@
     <!-- ================================================================== -->
 
     <script>
-        const API_URL = "http://127.0.0.1:8001";
+        // YAHAN API_URL UPDATE KIYA GAYA HAI
+        const API_URL = "https://muneeb105.pythonanywhere.com";
         let currentConversationId = null;
         let chatIdToDelete = null;
         let chatIdToRename = null;
@@ -951,7 +952,7 @@
         }
 
         // Naya Function: Analyze button click hone par (Reads from textarea)
-        function analyzePrescription(btnElement) {
+        async function analyzePrescription(btnElement) { // async add kiya gaya
             // Card ke andar wala textarea dhoondein
             const card = btnElement.closest('.prescription-card');
             const textarea = card.querySelector('.editable-prescription-text');
@@ -966,13 +967,21 @@
 
             const prompt = `Please analyze this medical prescription in detail. Provide a clinical review including medication safety, potential drug interactions, and recommendations:\n\n${extractedText}`;
             
+            // Button ki original state save karein
+            const originalHTML = btnElement.innerHTML;
+            
             // Button ko disable karein taake double click na ho
             btnElement.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...';
             btnElement.disabled = true;
             btnElement.classList.add('opacity-75', 'cursor-not-allowed');
 
-            // Direct AI ko bhej dein
-            processMessage(prompt);
+            // Direct AI ko bhej dein aur wait karein
+            await processMessage(prompt);
+
+            // Response aane ke baad button wapas normal karein
+            btnElement.innerHTML = originalHTML;
+            btnElement.disabled = false;
+            btnElement.classList.remove('opacity-75', 'cursor-not-allowed');
         }
         // ================================================================================
 
