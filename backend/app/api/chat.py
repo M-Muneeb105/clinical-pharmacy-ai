@@ -121,11 +121,34 @@ async def ask_chatbot(
                 f"Keep your response focused on the medication(s) being discussed in this conversation.]"
             )
 
-        # 5. Retrieve Context
-        retrieved_chunks = retrieve_relevant_chunks(db=db, query=search_query, top_k=3)
+        conversation_id = conversation.id
+
+        # 5. Retrieve Context (safe fallback if embedding quota / RAG fails)
+        rag_fallback_reason = None
+        try:
+            retrieved_chunks = retrieve_relevant_chunks(db=db, query=search_query, top_k=3)
+        except Exception as rag_error:
+            retrieved_chunks = []
+            error_text = str(rag_error).lower()
+            if "429" in error_text or "resource_exhausted" in error_text or "quota" in error_text:
+                rag_fallback_reason = "daily embedding quota reached"
+            else:
+                rag_fallback_reason = "temporary search issue"
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
+            print(f"[RAG Fallback] Skipping vector retrieval: {rag_error}")
         
         if not retrieved_chunks:
-            context_text = "No specific clinical context found in the database."
+            if rag_fallback_reason:
+                context_text = (
+                    f"Database retrieval was temporarily skipped ({rag_fallback_reason}). "
+                    "Answer carefully using general clinical pharmacology knowledge, "
+                    "keeping any DRAP brand mapping below in mind."
+                )
+            else:
+                context_text = "No specific clinical context found in the database."
             sources = []
         else:
             context_text = "\n\n".join([f"Source: {chunk['source']}\n{chunk['content']}" for chunk in retrieved_chunks])
@@ -141,8 +164,15 @@ async def ask_chatbot(
             chat_history=recent_history
         )
 
+        if rag_fallback_reason:
+            llm_answer = (
+                f"{llm_answer}\n\n"
+                f"*Note: Clinical database (RAG) search was temporarily skipped ({rag_fallback_reason}). "
+                "Please verify critical dosing and guideline details from official references.*"
+            )
+
         # 7. Save AI Message
-        ai_msg = Message(conversation_id=conversation.id, sender="assistant", content=llm_answer)
+        ai_msg = Message(conversation_id=conversation_id, sender="assistant", content=llm_answer)
         db.add(ai_msg)
         db.commit()
 
@@ -150,9 +180,11 @@ async def ask_chatbot(
         return ChatResponse(
             answer=llm_answer,
             sources_used=sources,
-            conversation_id=conversation.id
+            conversation_id=conversation_id
         )
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Chatbot error: {str(e)}")
 
