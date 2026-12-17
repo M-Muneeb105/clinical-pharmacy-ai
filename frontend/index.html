@@ -70,10 +70,18 @@
         .dark .message-content th {
             background-color: #374151;
         }
-        .message-content ul, .message-content ol {
+        .message-content ul {
             margin-left: 1.25rem;
             margin-bottom: 0.65rem;
             list-style-type: disc;
+        }
+        .message-content ol {
+            margin-left: 1.25rem;
+            margin-bottom: 0.65rem;
+            list-style-type: decimal;
+        }
+        .message-content li {
+            margin-bottom: 0.25rem;
         }
         .message-content p {
             margin-bottom: 0.65rem;
@@ -85,6 +93,28 @@
             font-weight: bold;
             margin-top: 0.85rem;
             margin-bottom: 0.4rem;
+        }
+        .message-content h1 { font-size: 1.15rem; }
+        .message-content h2 { font-size: 1.05rem; }
+        .message-content h3 { font-size: 0.95rem; }
+        .message-content hr {
+            margin: 0.75rem 0;
+            border-color: #e5e7eb;
+        }
+        .dark .message-content hr {
+            border-color: #4b5563;
+        }
+        .message-content blockquote {
+            border-left: 3px solid #60a5fa;
+            padding-left: 0.75rem;
+            margin: 0.5rem 0;
+            opacity: 0.9;
+        }
+        .message-content code {
+            background-color: rgba(156, 163, 175, 0.2);
+            padding: 0.1rem 0.3rem;
+            border-radius: 0.25rem;
+            font-size: 0.85em;
         }
 
         /* Custom Scrollbar */
@@ -390,9 +420,9 @@
                     </button>
 
                     <!-- Upload Rx Button -->
-                    <button type="button" id="btn-upload-rx" onclick="document.getElementById('prescription-upload').click()" class="text-xs sm:text-sm bg-white text-blue-600 font-medium px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg hover:bg-gray-100 transition-transform active:scale-95 shadow-sm duration-200 flex items-center gap-1.5 shrink-0" title="Upload Prescription">
+                    <button type="button" id="btn-upload-rx" onclick="document.getElementById('prescription-upload').click()" class="text-xs sm:text-sm bg-white text-blue-600 font-medium px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-70 disabled:cursor-not-allowed transition-transform active:scale-95 shadow-sm duration-200 flex items-center gap-1.5 shrink-0" title="Upload Prescription">
                         <i class="fa-solid fa-upload"></i>
-                        <span class="hidden xs:inline sm:inline">Upload Rx</span>
+                        <span class="hidden sm:inline">Upload Rx</span>
                     </button>
                     <input type="file" id="prescription-upload" accept="image/*" class="hidden" onchange="uploadPrescription(event)">
                 </div>
@@ -574,7 +604,7 @@
         const seenAlertIds = new Set();
         const LAST_SEEN_KEY = "admin_last_seen_user_id";
 
-        // ---------------- Safe HTML Escaping ----------------
+        // ---------------- Safe HTML Escaping & JSON Parsing ----------------
         function escapeHtml(text) {
             if (text === null || text === undefined) return "";
             return String(text)
@@ -585,11 +615,230 @@
                 .replace(/'/g, "&#39;");
         }
 
+        async function readJsonSafe(response) {
+            const rawText = await response.text();
+            let data = null;
+            try {
+                data = rawText ? JSON.parse(rawText) : null;
+            } catch (e) {
+                data = null;
+            }
+            return { data, rawText };
+        }
+
+        function formatHttpError(response, data, rawText, fallbackText) {
+            let detail = "";
+            if (data && data.detail) {
+                detail = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+            } else if (rawText) {
+                const plain = rawText.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+                detail = plain.slice(0, 220);
+            }
+            if (!detail) {
+                detail = fallbackText || response.statusText || "Request failed";
+            }
+            return `(HTTP ${response.status}) ${detail}`;
+        }
+
         function formatShortTime(isoStr) {
             if (!isoStr) return "Just now";
             const d = new Date(isoStr);
             if (isNaN(d.getTime())) return "Recently";
             return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+
+        // ---------------- Case Solver Card Parser & Renderer ----------------
+        function parseCaseAssessmentMessage(text) {
+            if (!text) return null;
+            const normalized = String(text).replace(/\r\n/g, '\n').trim();
+            if (!/^\*\*Clinical Case Assessment Request:\*\*/i.test(normalized)) {
+                return null;
+            }
+
+            const lines = normalized.split('\n');
+            const fields = [];
+            const instructionLines = [];
+            let mode = 'fields';
+
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i];
+
+                const instructionMatch = line.match(/^\s*\*\*Instruction:\*\*\s*(.*)$/i);
+                if (instructionMatch) {
+                    mode = 'instruction';
+                    if (instructionMatch[1].trim()) {
+                        instructionLines.push(instructionMatch[1].trim());
+                    }
+                    continue;
+                }
+
+                if (mode === 'instruction') {
+                    instructionLines.push(line);
+                    continue;
+                }
+
+                const fieldMatch = line.match(/^\s*[-*]\s*\*\*(.+?):\*\*\s*(.*)$/);
+                if (fieldMatch) {
+                    fields.push({
+                        label: fieldMatch[1].trim(),
+                        value: fieldMatch[2].trim()
+                    });
+                } else if (fields.length > 0 && line.trim() !== '') {
+                    fields[fields.length - 1].value = fields[fields.length - 1].value
+                        ? `${fields[fields.length - 1].value}\n${line.trim()}`
+                        : line.trim();
+                }
+            }
+
+            if (fields.length === 0) return null;
+
+            return {
+                fields,
+                instruction: instructionLines.join('\n').trim()
+            };
+        }
+
+        function getCaseFieldIcon(label) {
+            const lower = label.toLowerCase();
+            if (lower.includes('age')) return 'fa-user';
+            if (lower.includes('surgery')) return 'fa-hospital';
+            if (lower.includes('kidney')) return 'fa-notes-medical';
+            if (lower.includes('creatinine')) return 'fa-vial';
+            if (lower.includes('egfr')) return 'fa-gauge-high';
+            if (lower.includes('dialysis')) return 'fa-rotate';
+            return 'fa-clipboard-list';
+        }
+
+        function renderCaseAssessmentCard(parsed) {
+            const summaryFields = [];
+            let medsField = null;
+            let otherField = null;
+
+            parsed.fields.forEach(f => {
+                const lower = f.label.toLowerCase();
+                if (lower.includes('medicine') || lower.includes('medication')) {
+                    medsField = f;
+                } else if (lower.includes('other details')) {
+                    otherField = f;
+                } else {
+                    summaryFields.push(f);
+                }
+            });
+
+            const summaryHtml = summaryFields.map(f => {
+                const icon = getCaseFieldIcon(f.label);
+                const valLower = (f.value || '').trim().toLowerCase();
+                let valueHtml = `<span class="text-sm font-semibold text-gray-800 dark:text-gray-100 break-words whitespace-pre-line">${escapeHtml(f.value || 'Not provided')}</span>`;
+
+                if (f.label.toLowerCase().includes('dialysis')) {
+                    let badgeCls = 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200';
+                    if (valLower === 'yes') {
+                        badgeCls = 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200 border border-amber-200 dark:border-amber-700/60';
+                    } else if (valLower === 'no') {
+                        badgeCls = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/60';
+                    }
+                    valueHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${badgeCls}">${escapeHtml(f.value || 'Unknown')}</span>`;
+                }
+
+                return `
+                    <div class="bg-gray-50 dark:bg-gray-900/55 border border-gray-100 dark:border-gray-700/80 rounded-xl px-3 py-2">
+                        <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                            <i class="fa-solid ${icon} text-teal-600 dark:text-teal-400"></i>
+                            <span>${escapeHtml(f.label)}</span>
+                        </div>
+                        ${valueHtml}
+                    </div>
+                `;
+            }).join('');
+
+            let medsHtml = '';
+            if (medsField) {
+                const medsRaw = (medsField.value || '').trim();
+                const isEmptyMeds = !medsRaw || /^(none|none listed|n\/a)$/i.test(medsRaw);
+                let medsBody = `<p class="text-xs italic text-gray-500 dark:text-gray-400">None listed</p>`;
+
+                if (!isEmptyMeds) {
+                    const medItems = medsRaw.split(/[,;\n]+/).map(m => m.trim()).filter(Boolean);
+                    medsBody = `
+                        <div class="flex flex-wrap gap-1.5">
+                            ${medItems.map(med => `
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-teal-50 dark:bg-teal-900/35 border border-teal-200 dark:border-teal-700/60 text-teal-800 dark:text-teal-200">
+                                    <i class="fa-solid fa-pills text-[10px] text-teal-600 dark:text-teal-400"></i>
+                                    ${escapeHtml(med)}
+                                </span>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+
+                medsHtml = `
+                    <div class="bg-gray-50 dark:bg-gray-900/55 border border-gray-100 dark:border-gray-700/80 rounded-xl px-3 py-2.5">
+                        <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+                            <i class="fa-solid fa-pills text-teal-600 dark:text-teal-400"></i>
+                            <span>${escapeHtml(medsField.label)}</span>
+                        </div>
+                        ${medsBody}
+                    </div>
+                `;
+            }
+
+            let otherHtml = '';
+            if (otherField) {
+                const otherRaw = (otherField.value || '').trim();
+                const isEmptyOther = !otherRaw || /^(none|n\/a)$/i.test(otherRaw);
+                otherHtml = `
+                    <div class="bg-gray-50 dark:bg-gray-900/55 border border-gray-100 dark:border-gray-700/80 rounded-xl px-3 py-2.5">
+                        <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                            <i class="fa-solid fa-circle-info text-blue-600 dark:text-blue-400"></i>
+                            <span>${escapeHtml(otherField.label)}</span>
+                        </div>
+                        <p class="text-xs sm:text-sm ${isEmptyOther ? 'italic text-gray-500 dark:text-gray-400' : 'text-gray-700 dark:text-gray-200'} whitespace-pre-line leading-relaxed">${escapeHtml(otherRaw || 'None')}</p>
+                    </div>
+                `;
+            }
+
+            const instructionHtml = parsed.instruction ? `
+                <div class="px-3.5 py-2.5 bg-blue-50/80 dark:bg-blue-950/40 border-t border-blue-100 dark:border-gray-700 flex items-start gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles text-blue-600 dark:text-blue-400 text-xs mt-0.5 shrink-0"></i>
+                    <p class="text-xs text-blue-900 dark:text-blue-200 leading-relaxed whitespace-pre-line"><span class="font-bold">Request:</span> ${escapeHtml(parsed.instruction)}</p>
+                </div>
+            ` : '';
+
+            return `
+                <div class="max-w-[95%] sm:max-w-[82%] w-full bg-white dark:bg-gray-800 border border-teal-200 dark:border-teal-800/70 rounded-2xl rounded-br-sm shadow-md overflow-hidden transition-colors duration-300">
+                    <div class="bg-gradient-to-r from-teal-600 to-blue-600 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <div class="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-stethoscope text-sm"></i>
+                            </div>
+                            <span class="text-sm font-bold truncate">Clinical Case Assessment</span>
+                        </div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full shrink-0">Case Solver</span>
+                    </div>
+                    <div class="p-3 sm:p-3.5 space-y-2.5 message-content">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            ${summaryHtml}
+                        </div>
+                        ${medsHtml}
+                        ${otherHtml}
+                    </div>
+                    ${instructionHtml}
+                </div>
+            `;
+        }
+
+        // ---------------- RAG Fallback Note Extractor ----------------
+        function extractRagFallbackNote(text) {
+            if (!text) return { mainText: "", ragReason: null };
+            const regex = /\n*\*{0,2}Note:\s*Clinical database \(RAG\) search was temporarily skipped\s*\(([^)]+)\)\.\s*Please verify critical dosing and guideline details from official references\.\*{0,2}\s*$/i;
+            const match = String(text).match(regex);
+            if (!match) {
+                return { mainText: String(text), ragReason: null };
+            }
+            return {
+                mainText: String(text).slice(0, match.index).trimEnd(),
+                ragReason: match[1].trim()
+            };
         }
 
         // ---------------- Auth Tabs (Login / Sign Up) ----------------
@@ -910,7 +1159,7 @@
                     })
                 });
 
-                const data = await response.json();
+                const { data, rawText } = await readJsonSafe(response);
 
                 if (response.ok) {
                     document.getElementById("signup-form-box").reset();
@@ -918,7 +1167,7 @@
                     document.getElementById("username").value = username;
                     showAuthMessage("Account created successfully! Please log in.", false);
                 } else {
-                    showAuthMessage(data.detail || "Registration failed.", true);
+                    showAuthMessage(formatHttpError(response, data, rawText, "Registration failed."), true);
                 }
             } catch (err) {
                 showAuthMessage("Server error. Check backend connection.", true);
@@ -949,14 +1198,14 @@
                     body: JSON.stringify({ username, password })
                 });
 
-                const data = await response.json();
+                const { data, rawText } = await readJsonSafe(response);
 
-                if (response.ok) {
+                if (response.ok && data && data.access_token) {
                     sessionStorage.setItem("token", data.access_token);
                     document.getElementById('auth-message').classList.add('hidden');
                     await fetchUserRole();
                 } else {
-                    showAuthMessage(data.detail || "Invalid credentials", true);
+                    showAuthMessage(formatHttpError(response, data, rawText, "Invalid credentials"), true);
                 }
             } catch (err) {
                 showAuthMessage("Server error. Check backend.", true);
@@ -1620,19 +1869,22 @@
                     })
                 });
 
-                const data = await response.json();
-                document.getElementById(loadingId).remove();
+                const { data, rawText } = await readJsonSafe(response);
+                const loadingEl = document.getElementById(loadingId);
+                if (loadingEl) loadingEl.remove();
 
-                if (response.ok) {
+                if (response.ok && data && typeof data.answer === 'string') {
                     currentConversationId = data.conversation_id;
                     appendMessage(data.answer, "ai");
                     loadChatHistory();
                 } else {
-                    appendMessage("Error: " + (data.detail || "Failed to get response"), "ai");
+                    appendMessage("Error " + formatHttpError(response, data, rawText, "Failed to get response"), "ai");
                 }
             } catch (err) {
-                document.getElementById(loadingId).remove();
-                appendMessage("Error connecting to server.", "ai");
+                const loadingEl = document.getElementById(loadingId);
+                if (loadingEl) loadingEl.remove();
+                const reason = err && err.message ? err.message : "Network error";
+                appendMessage(`Error connecting to server: ${reason}`, "ai");
             }
         }
 
@@ -1640,15 +1892,24 @@
         function appendMessage(text, sender, isLoading = false, animate = true) {
             const chatBox = document.getElementById("chat-box");
             const messageDiv = document.createElement("div");
-            const id = "msg-" + Date.now() + Math.floor(Math.random() * 100);
+            const id = "msg-" + Date.now() + "-" + Math.floor(Math.random() * 10000);
             messageDiv.id = id;
             
             if (sender === "user") {
                 messageDiv.className = "flex flex-col items-end group mb-2 animate-fade-in-up";
+                messageDiv.dataset.rawText = text;
+                const parsedCase = !isLoading ? parseCaseAssessmentMessage(text) : null;
+
+                const bubbleHtml = parsedCase
+                    ? renderCaseAssessmentCard(parsedCase)
+                    : `
+                        <div class="max-w-[88%] sm:max-w-[78%] bg-blue-600 text-white rounded-2xl rounded-br-sm px-3.5 py-2.5 shadow-sm">
+                            <p class="text-sm message-content whitespace-pre-wrap">${escapeHtml(text)}</p>
+                        </div>
+                    `;
+
                 messageDiv.innerHTML = `
-                    <div class="max-w-[88%] sm:max-w-[78%] bg-blue-600 text-white rounded-2xl rounded-br-sm px-3.5 py-2.5 shadow-sm">
-                        <p class="text-sm message-content whitespace-pre-wrap">${escapeHtml(text)}</p>
-                    </div>
+                    ${bubbleHtml}
                     ${!isLoading ? `
                     <div class="flex gap-3 mt-1 px-1 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         <button type="button" onclick="editMessage('${id}')" class="text-xs text-gray-400 hover:text-blue-500 active:scale-95 transition-transform flex items-center gap-1" title="Edit Prompt">
@@ -1660,10 +1921,32 @@
                     </div>` : ''}
                 `;
             } else {
+                const { mainText, ragReason } = isLoading
+                    ? { mainText: text, ragReason: null }
+                    : extractRagFallbackNote(text);
+
+                if (!isLoading) {
+                    messageDiv.dataset.rawText = mainText;
+                }
+
+                const renderedBody = isLoading
+                    ? `<i class="fa-solid fa-spinner fa-spin mr-1.5 text-blue-500"></i>${escapeHtml(mainText)}`
+                    : (typeof marked !== 'undefined'
+                        ? marked.parse(mainText)
+                        : escapeHtml(mainText).replace(/\n/g, '<br>'));
+
+                const ragBadgeHtml = ragReason ? `
+                    <div class="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200/80 dark:border-amber-700/50 flex items-start gap-2 text-[11px] text-amber-800 dark:text-amber-200 leading-snug">
+                        <i class="fa-solid fa-database mt-0.5 shrink-0 text-amber-500"></i>
+                        <span><strong>Clinical DB (RAG) paused:</strong> ${escapeHtml(ragReason)}. Verify critical dosing and guideline details from official references.</span>
+                    </div>
+                ` : '';
+
                 messageDiv.className = "flex items-start group mb-2 animate-fade-in-up";
                 messageDiv.innerHTML = `
                     <div class="max-w-[92%] sm:max-w-[82%] w-full bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl rounded-bl-sm px-3.5 py-3 shadow-sm transition-colors duration-300">
-                        <div class="text-sm text-gray-800 dark:text-gray-200 message-content overflow-x-auto">${isLoading ? '<i class="fa-solid fa-spinner fa-spin mr-1.5 text-blue-500"></i>' + escapeHtml(text) : marked.parse(text)}</div>
+                        <div class="text-sm text-gray-800 dark:text-gray-200 message-content overflow-x-auto">${renderedBody}</div>
+                        ${ragBadgeHtml}
                         <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-gray-100 dark:border-gray-700/60">
                             <p class="text-[11px] text-gray-400">AI Assistant</p>
                             ${!isLoading ? `
@@ -1682,7 +1965,9 @@
 
         function editMessage(id) {
             const msgDiv = document.getElementById(id);
-            const text = msgDiv.querySelector('.message-content').innerText;
+            if (!msgDiv) return;
+            const contentEl = msgDiv.querySelector('.message-content');
+            const text = msgDiv.dataset.rawText || (contentEl ? contentEl.innerText : "");
             const inputField = document.getElementById("chat-input");
             inputField.value = text;
             autoResizeTextarea(inputField);
@@ -1690,25 +1975,50 @@
             inputField.focus();
         }
 
+        function showCopySuccess(btnElement) {
+            const icon = btnElement.querySelector('i');
+            const label = btnElement.querySelector('span');
+            const originalClass = icon.className;
+
+            icon.className = 'fa-solid fa-check text-green-500';
+            if (label) label.textContent = 'Copied';
+
+            setTimeout(() => {
+                icon.className = originalClass;
+                if (label) label.textContent = 'Copy';
+            }, 2000);
+        }
+
+        function fallbackCopyText(text, btnElement) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showCopySuccess(btnElement);
+            } catch (e) {
+                console.error("Fallback copy failed: ", e);
+            }
+        }
+
         function copyText(id, btnElement) {
             const msgDiv = document.getElementById(id);
-            const text = msgDiv.querySelector('.message-content').innerText;
-            
-            navigator.clipboard.writeText(text).then(() => {
-                const icon = btnElement.querySelector('i');
-                const label = btnElement.querySelector('span');
-                const originalClass = icon.className;
-                
-                icon.className = 'fa-solid fa-check text-green-500';
-                if (label) label.textContent = 'Copied';
-                
-                setTimeout(() => {
-                    icon.className = originalClass;
-                    if (label) label.textContent = 'Copy';
-                }, 2000);
-            }).catch(err => {
-                console.error("Failed to copy: ", err);
-            });
+            if (!msgDiv) return;
+            const contentEl = msgDiv.querySelector('.message-content');
+            const text = msgDiv.dataset.rawText || (contentEl ? contentEl.innerText : "");
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showCopySuccess(btnElement))
+                    .catch(() => fallbackCopyText(text, btnElement));
+            } else {
+                fallbackCopyText(text, btnElement);
+            }
         }
 
         function startNewChat() {
@@ -1737,13 +2047,20 @@
             }
         }
 
-        // ================= UPDATED UPLOAD PRESCRIPTION (Professional UI + EDITABLE) =================
+        // ================= UPDATED UPLOAD PRESCRIPTION (Professional UI + EDITABLE + Detailed Errors) =================
         async function uploadPrescription(event) {
             const file = event.target.files[0];
             if (!file) return;
 
             const token = sessionStorage.getItem("token");
             if (!token) return logout();
+
+            const uploadBtn = document.getElementById("btn-upload-rx");
+            const originalBtnHtml = uploadBtn ? uploadBtn.innerHTML : "";
+            if (uploadBtn) {
+                uploadBtn.disabled = true;
+                uploadBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span class="hidden sm:inline">Uploading...</span>';
+            }
 
             const loadingId = appendMessage("Extracting text from prescription image...", "ai", true, true);
 
@@ -1757,26 +2074,45 @@
                     body: formData
                 });
 
-                const data = await response.json();
-                document.getElementById(loadingId).remove();
+                const { data, rawText } = await readJsonSafe(response);
+                const loadingEl = document.getElementById(loadingId);
+                if (loadingEl) loadingEl.remove();
 
                 if (response.ok) {
-                    renderPrescriptionCard(data);
+                    if (!data || typeof data.extracted_text === 'undefined') {
+                        appendMessage(`Prescription upload succeeded (HTTP ${response.status}), but server returned an unexpected response format.`, "ai");
+                    } else {
+                        renderPrescriptionCard(data);
+                    }
                 } else {
-                    appendMessage("Error: " + (data.detail || "Failed to extract text"), "ai");
+                    appendMessage("Prescription upload failed " + formatHttpError(response, data, rawText, "Failed to extract text"), "ai");
                 }
             } catch (err) {
-                document.getElementById(loadingId).remove();
-                appendMessage("Error uploading file.", "ai");
+                const loadingEl = document.getElementById(loadingId);
+                if (loadingEl) loadingEl.remove();
+                const reason = err && err.message ? err.message : "Network or server error";
+                appendMessage(`Error uploading file: ${reason}`, "ai");
+            } finally {
+                if (uploadBtn) {
+                    uploadBtn.disabled = false;
+                    uploadBtn.innerHTML = originalBtnHtml;
+                }
+                event.target.value = '';
             }
-            
-            event.target.value = ''; 
         }
 
         function renderPrescriptionCard(data) {
             const chatBox = document.getElementById("chat-box");
             const messageDiv = document.createElement("div");
             messageDiv.className = "flex items-start mb-4 animate-fade-in-up w-full";
+
+            const extracted = (data.extracted_text || "").trim();
+            const emptyWarningHtml = extracted ? "" : `
+                <div class="mb-2.5 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-900/25 border border-red-200 dark:border-red-800/60 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+                    <i class="fa-solid fa-triangle-exclamation shrink-0"></i>
+                    <span>No readable text was extracted from this image. Try a clearer photo or type the medicines manually below.</span>
+                </div>
+            `;
             
             messageDiv.innerHTML = `
                 <div class="prescription-card w-full max-w-[98%] sm:max-w-[95%] bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
@@ -1789,7 +2125,7 @@
                             </div>
                             <span>Prescription Extracted</span>
                         </div>
-                        <span class="text-xs font-semibold text-gray-500 bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">ID: #${escapeHtml(data.prescription_id)}</span>
+                        <span class="text-xs font-semibold text-gray-500 bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">ID: #${escapeHtml(data.prescription_id ?? 'N/A')}</span>
                     </div>
 
                     <!-- Privacy Warning -->
@@ -1802,13 +2138,14 @@
 
                     <!-- Editable Text Content -->
                     <div class="p-3.5 sm:p-5 bg-gray-50 dark:bg-gray-900/50">
+                        ${emptyWarningHtml}
                         <div class="flex flex-wrap justify-between items-center gap-1 mb-2">
                             <h4 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
                                 <i class="fa-solid fa-pen-to-square"></i> Editable Extracted Text
                             </h4>
                             <span class="text-[11px] text-gray-400 italic">Fix OCR errors here</span>
                         </div>
-                        <textarea class="editable-prescription-text w-full bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-3 sm:p-4 text-sm font-mono text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all resize-y min-h-[180px]" spellcheck="false">${escapeHtml(data.extracted_text)}</textarea>
+                        <textarea class="editable-prescription-text w-full bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-3 sm:p-4 text-sm font-mono text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all resize-y min-h-[180px]" spellcheck="false">${escapeHtml(data.extracted_text || '')}</textarea>
                     </div>
 
                     <!-- Action Button -->
@@ -1853,7 +2190,7 @@
         function submitAssessment(event) {
             event.preventDefault(); 
 
-            const age = document.getElementById('assess-age').value;
+            const age = document.getElementById('assess-age').value.trim();
             const surgerySelect = document.getElementById('assess-surgery').value;
             const surgeryOther = document.getElementById('assess-surgery-other').value;
             
@@ -1863,11 +2200,11 @@
             }
 
             const kidney = document.querySelector('input[name="kidney"]:checked').value;
-            const creatinine = document.getElementById('assess-creatinine').value || 'Not provided';
-            const egfr = document.getElementById('assess-egfr').value || 'Not provided';
+            const creatinine = document.getElementById('assess-creatinine').value.trim() || 'Not provided';
+            const egfr = document.getElementById('assess-egfr').value.trim() || 'Not provided';
             const dialysis = document.querySelector('input[name="dialysis"]:checked').value;
-            const medicines = document.getElementById('assess-medicines').value || 'None listed';
-            const other = document.getElementById('assess-other').value || 'None';
+            const medicines = document.getElementById('assess-medicines').value.trim() || 'None listed';
+            const other = document.getElementById('assess-other').value.trim() || 'None';
 
             const queryText = `**Clinical Case Assessment Request:**\n- **Age:** ${age}\n- **Surgery Type:** ${surgery}\n- **Kidney Condition:** ${kidney}\n- **Serum Creatinine:** ${creatinine}\n- **eGFR:** ${egfr}\n- **Dialysis:** ${dialysis}\n- **Current Post-Op Medicines:** ${medicines}\n- **Other Details:** ${other}\n\n**Instruction:** Please analyze this clinical case. Provide a medication safety review based on the patient's kidney function, suggest dose adjustments if necessary, and give clinical recommendations.`;
 
