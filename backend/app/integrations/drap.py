@@ -1,3 +1,5 @@
+import re
+
 # DRAP / Common Pakistani Brands to Generic Name Mapping
 # Focus: Indoor, Perioperative, and Post-operative medications
 
@@ -89,6 +91,7 @@ DRAP_BRAND_MAPPING = {
     "lipitor": "atorvastatin",
     "norad": "norepinephrine",
     "adrenaline": "epinephrine",
+    "deralin": "propranolol",
 
     # 11. DIABETES & INSULIN (Perioperative glucose control)
     "glucophage": "metformin",
@@ -100,7 +103,6 @@ DRAP_BRAND_MAPPING = {
     "ventolin": "salbutamol",
     "seretide": "fluticasone + salmeterol",
     "symbicort": "budesonide + formoterol",
-    "deralin": "salbutamol",
     "aminophylline": "aminophylline"
 }
 
@@ -113,13 +115,15 @@ def get_generic_name(brand_name: str) -> str:
 
 def scan_text_for_brands(text: str) -> list:
     """
-    Scans a text (like OCR output) and finds local brands, returning a list of (brand, generic) tuples.
+    Scans a text (like OCR output) and finds whole-word local brands,
+    returning a list of {brand, generic} dictionaries without false substring matches.
     """
     found_drugs = []
     text_lower = text.lower()
     
     for brand, generic in DRAP_BRAND_MAPPING.items():
-        if brand in text_lower:
+        pattern = rf"\b{re.escape(brand)}\b"
+        if re.search(pattern, text_lower):
             found_drugs.append({"brand": brand.capitalize(), "generic": generic})
             
     return found_drugs

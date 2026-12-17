@@ -40,7 +40,6 @@ class MessageResponse(BaseModel):
     class Config:
         from_attributes = True
 
-# NAYA SCHEMA: Chat Rename ke liye
 class RenameRequest(BaseModel):
     title: str
 
@@ -66,23 +65,63 @@ async def ask_chatbot(
             db.commit()
             db.refresh(conversation)
 
-        # 2. Save User Message
+        # 2. Load Previous Conversation History from DB (Before saving new message)
+        past_messages = (
+            db.query(Message)
+            .filter(Message.conversation_id == conversation.id)
+            .order_by(Message.id.asc())
+            .all()
+        )
+        # Keep last 10 messages for clean multi-turn memory
+        recent_history = [
+            {"sender": m.sender, "content": m.content}
+            for m in past_messages[-10:]
+        ]
+
+        # 3. Save Current User Message
         user_msg = Message(conversation_id=conversation.id, sender="user", content=request.query)
         db.add(user_msg)
         db.commit()
 
-        # 3. DRAP Integration
-        found_brands = scan_text_for_brands(request.query)
-        search_query = request.query
+        # 4. Context-Aware DRAP Integration (Current Query + Recent User Turns)
+        recent_user_text = " ".join(
+            [m["content"] for m in recent_history[-4:] if m["sender"] == "user"]
+        )
+        combined_brand_scan_text = f"{recent_user_text} {request.query}".strip()
+        found_brands = scan_text_for_brands(combined_brand_scan_text)
+
+        # Anchor short follow-up queries to the previous user topic for accurate RAG retrieval
+        last_user_turn = next(
+            (m["content"] for m in reversed(recent_history) if m["sender"] == "user"),
+            ""
+        )
+        if len(request.query.split()) <= 8 and last_user_turn:
+            search_query = f"{last_user_turn} {request.query}"
+        else:
+            search_query = request.query
+
         brand_mapping_context = ""
-
         if found_brands:
-            generic_terms = [item['generic'] for item in found_brands]
-            search_query += " " + " ".join(generic_terms)
-            brand_info = ", ".join([f"'{item['brand']}' is a Pakistani brand for '{item['generic']}'" for item in found_brands])
-            brand_mapping_context = f"\n\n[IMPORTANT CLINICAL MAPPING: {brand_info}. Use the generic name's data to answer.]"
+            # Remove duplicates while preserving order
+            seen = set()
+            unique_brands = []
+            for item in found_brands:
+                key = item["brand"].lower()
+                if key not in seen:
+                    seen.add(key)
+                    unique_brands.append(item)
 
-        # 4. Retrieve Context
+            generic_terms = [item["generic"] for item in unique_brands]
+            search_query += " " + " ".join(generic_terms)
+            brand_info = ", ".join(
+                [f"'{item['brand']}' is a Pakistani brand for '{item['generic']}'" for item in unique_brands]
+            )
+            brand_mapping_context = (
+                f"\n\n[IMPORTANT CLINICAL MAPPING: {brand_info}. "
+                f"Keep your response focused on the medication(s) being discussed in this conversation.]"
+            )
+
+        # 5. Retrieve Context
         retrieved_chunks = retrieve_relevant_chunks(db=db, query=search_query, top_k=3)
         
         if not retrieved_chunks:
@@ -95,19 +134,19 @@ async def ask_chatbot(
         if brand_mapping_context:
             context_text += brand_mapping_context
 
-        # 5. Get Response from LLM
+        # 6. Get Response from LLM with Full Conversation Memory
         llm_answer = await get_llm_response(
             user_message=request.query, 
             context=context_text,
-            chat_history=request.chat_history
+            chat_history=recent_history
         )
 
-        # 6. Save AI Message
+        # 7. Save AI Message
         ai_msg = Message(conversation_id=conversation.id, sender="assistant", content=llm_answer)
         db.add(ai_msg)
         db.commit()
 
-        # 7. Return Response
+        # 8. Return Response
         return ChatResponse(
             answer=llm_answer,
             sources_used=sources,
@@ -140,7 +179,7 @@ async def get_conversation_messages(
     messages = db.query(Message).filter(Message.conversation_id == conversation_id).order_by(Message.id.asc()).all()
     return messages
 
-# NAYA ENDPOINT: Rename Conversation
+# Endpoint to Rename Conversation
 @router.put("/history/{conversation_id}")
 async def rename_conversation(
     conversation_id: int,
@@ -156,7 +195,6 @@ async def rename_conversation(
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation not found")
     
-    # Title update karein
     conversation.title = request.title
     db.commit()
     
@@ -177,10 +215,7 @@ async def delete_conversation(
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation not found")
     
-    # Messages pehle delete karein
     db.query(Message).filter(Message.conversation_id == conversation_id).delete(synchronize_session=False)
-    
-    # Phir conversation delete karein
     db.delete(conversation)
     db.commit()
     

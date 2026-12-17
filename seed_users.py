@@ -3,20 +3,26 @@ from backend.app.models.user import User
 from backend.app.models.role import Role
 from backend.app.core.security import hash_password
 
+
+def ensure_role(db, role_name, description=""):
+    role = db.query(Role).filter(Role.name == role_name).first()
+    if not role:
+        role = Role(name=role_name, description=description)
+        db.add(role)
+        db.commit()
+        db.refresh(role)
+        print(f"➕ Created missing role: {role_name}")
+    return role
+
+
 def create_user(db, username, email, password, full_name, role_name):
-    # Check karein ke user pehle se exist toh nahi karta
     existing = db.query(User).filter(User.username == username).first()
     if existing:
         print(f"⚠️  User '{username}' already exists. Skipping.")
         return
 
-    # Role dhoondein
-    role = db.query(Role).filter(Role.name == role_name).first()
-    if not role:
-        print(f"❌ Role '{role_name}' not found in DB!")
-        return
+    role = ensure_role(db, role_name)
 
-    # Naya user banayein
     new_user = User(
         username=username,
         email=email,
@@ -29,9 +35,27 @@ def create_user(db, username, email, password, full_name, role_name):
     db.commit()
     print(f"✅ Created {role_name}: {username} (Password: {password})")
 
+
 if __name__ == "__main__":
     db = SessionLocal()
-    print("Creating test users for all roles...\n")
+    print("Ensuring roles & creating users...\n")
+
+    # Ensure all 5 roles exist
+    ensure_role(db, "Admin", "System Administrator with full access")
+    ensure_role(db, "Doctor", "Hospital Physician")
+    ensure_role(db, "Pharmacist", "Clinical Pharmacist")
+    ensure_role(db, "Nurse", "Hospital Nursing Staff")
+    ensure_role(db, "Pharm-D Student", "Doctor of Pharmacy Student")
+
+    # 0. Admin User
+    create_user(
+        db,
+        username="admin",
+        email="admin@hospital.com",
+        password="AdminPass123",
+        full_name="System Administrator",
+        role_name="Admin"
+    )
 
     # 1. Doctor User
     create_user(
@@ -64,4 +88,4 @@ if __name__ == "__main__":
     )
 
     db.close()
-    print("\n🎉 All users created! Now test login with any of these accounts.")
+    print("\n🎉 Done! Admin login -> username: admin | password: AdminPass123")

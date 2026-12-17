@@ -2,8 +2,11 @@
 <html lang="en" class="">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Clinical Pharmacy AI</title>
+    <!-- Browser Tab Bar Icon (Favicon) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M26 14h12v12h12v12H38v12H26V38H14V26h12V14z' fill='%23ffffff'/%3E%3C/svg%3E">
+    
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -15,12 +18,17 @@
     
     <!-- Custom Animations & Markdown Styling -->
     <style>
+        html, body {
+            overscroll-behavior-y: none;
+            overflow-x: hidden;
+        }
+
         @keyframes fadeInUp {
-            from { opacity: 0; transform: translateY(15px); }
+            from { opacity: 0; transform: translateY(12px); }
             to { opacity: 1; transform: translateY(0); }
         }
         .animate-fade-in-up {
-            animation: fadeInUp 0.3s ease-out forwards;
+            animation: fadeInUp 0.25s ease-out forwards;
         }
         
         @keyframes popIn {
@@ -32,20 +40,25 @@
         }
 
         /* MARKDOWN TABLE & TYPOGRAPHY STYLING */
+        .message-content {
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
         .message-content table {
             width: 100%;
             border-collapse: collapse;
-            margin: 1rem 0;
-            font-size: 0.875rem;
+            margin: 0.75rem 0;
+            font-size: 0.825rem;
             display: block;
             overflow-x: auto;
-            white-space: nowrap;
+            -webkit-overflow-scrolling: touch;
         }
         .message-content th, .message-content td {
             border: 1px solid #d1d5db;
-            padding: 0.5rem 0.75rem;
+            padding: 0.45rem 0.65rem;
             text-align: left;
             vertical-align: top;
+            min-width: 110px;
         }
         .message-content th {
             background-color: #f3f4f6;
@@ -58,22 +71,25 @@
             background-color: #374151;
         }
         .message-content ul, .message-content ol {
-            margin-left: 1.5rem;
-            margin-bottom: 0.75rem;
+            margin-left: 1.25rem;
+            margin-bottom: 0.65rem;
             list-style-type: disc;
         }
         .message-content p {
-            margin-bottom: 0.75rem;
+            margin-bottom: 0.65rem;
+        }
+        .message-content p:last-child {
+            margin-bottom: 0;
         }
         .message-content h1, .message-content h2, .message-content h3 {
             font-weight: bold;
-            margin-top: 1rem;
-            margin-bottom: 0.5rem;
+            margin-top: 0.85rem;
+            margin-bottom: 0.4rem;
         }
 
-        /* Custom Scrollbar for Textarea */
+        /* Custom Scrollbar */
         #chat-input::-webkit-scrollbar, .editable-prescription-text::-webkit-scrollbar {
-            width: 6px;
+            width: 5px;
         }
         #chat-input::-webkit-scrollbar-thumb, .editable-prescription-text::-webkit-scrollbar-thumb {
             background-color: #cbd5e1;
@@ -93,126 +109,329 @@
         }
     </script>
 </head>
-<body class="bg-gray-100 dark:bg-gray-900 h-screen flex items-center justify-center font-sans overflow-hidden transition-colors duration-300">
+<body class="bg-gray-100 dark:bg-gray-900 h-[100dvh] w-full flex items-center justify-center font-sans overflow-hidden transition-colors duration-300">
 
-    <!-- LOGIN SCREEN -->
-    <div id="login-screen" class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-xl w-96 z-50 transition-colors duration-300 modal-enter">
-        <div class="text-center mb-8">
+    <!-- GLOBAL FLOATING TOAST CONTAINER (New User Live Alerts) -->
+    <div id="floating-toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none"></div>
+
+    <!-- ================= AUTH SCREEN (LOGIN + SIGNUP) ================= -->
+    <div id="login-screen" class="bg-white dark:bg-gray-800 p-6 sm:p-8 rounded-2xl shadow-xl w-full max-w-sm mx-4 z-50 transition-colors duration-300 modal-enter max-h-[95dvh] overflow-y-auto">
+        <div class="text-center mb-5">
             <i class="fa-solid fa-pills text-4xl text-blue-600 dark:text-blue-400 mb-2"></i>
-            <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100">Clinical AI Chatbot</h1>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Hospital & Perioperative Scope</p>
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-100">Clinical AI Chatbot</h1>
+            <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Hospital & Perioperative Scope</p>
         </div>
+
+        <!-- Login / Sign Up Switcher Tabs -->
+        <div class="grid grid-cols-2 bg-gray-100 dark:bg-gray-700 p-1 rounded-xl mb-5">
+            <button type="button" id="tab-login" onclick="switchAuthTab('login')" class="py-2 text-sm font-semibold rounded-lg bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-sm transition-all">
+                Login
+            </button>
+            <button type="button" id="tab-signup" onclick="switchAuthTab('signup')" class="py-2 text-sm font-semibold rounded-lg text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all">
+                Sign Up
+            </button>
+        </div>
+
+        <!-- Status / Error Banner -->
+        <p id="auth-message" class="text-sm text-center mb-3 hidden rounded-lg p-2"></p>
         
-        <div class="space-y-4">
+        <!-- LOGIN FORM -->
+        <form id="login-form-box" onsubmit="login(event)" class="space-y-4">
             <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Username</label>
-                <input type="text" id="username" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white" placeholder="pharm_test4">
+                <input type="text" id="username" required class="mt-1 w-full p-2.5 text-base sm:text-sm border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white" placeholder="username">
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Password</label>
-                <input type="password" id="password" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white" placeholder="SecurePass123">
+                <div class="relative mt-1">
+                    <input type="password" id="password" required class="w-full p-2.5 pr-10 text-base sm:text-sm border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white" placeholder="password">
+                    <button type="button" onclick="togglePasswordVisibility('password', 'password-eye-icon')" class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 focus:outline-none" aria-label="Toggle password visibility">
+                        <i id="password-eye-icon" class="fa-solid fa-eye"></i>
+                    </button>
+                </div>
             </div>
-            <button onclick="login()" class="w-full bg-blue-600 text-white p-2 rounded-lg hover:bg-blue-700 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">Login</button>
-            <p id="login-error" class="text-red-500 text-sm text-center hidden"></p>
+            <button type="submit" id="btn-login-submit" class="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition-transform hover:scale-[1.01] active:scale-[0.98] duration-200">
+                Login
+            </button>
+        </form>
+
+        <!-- SIGNUP FORM -->
+        <form id="signup-form-box" onsubmit="signup(event)" class="space-y-3.5 hidden">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Full Name</label>
+                <input type="text" id="signup-fullname" required class="mt-1 w-full p-2.5 text-base sm:text-sm border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white" placeholder="full name">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Username</label>
+                <input type="text" id="signup-username" required class="mt-1 w-full p-2.5 text-base sm:text-sm border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white" placeholder="username">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Email</label>
+                <input type="email" id="signup-email" required class="mt-1 w-full p-2.5 text-base sm:text-sm border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white" placeholder="email">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Password</label>
+                <div class="relative mt-1">
+                    <input type="password" id="signup-password" required minlength="6" class="w-full p-2.5 pr-10 text-base sm:text-sm border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white" placeholder="password">
+                    <button type="button" onclick="togglePasswordVisibility('signup-password', 'signup-eye-icon')" class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 focus:outline-none" aria-label="Toggle password visibility">
+                        <i id="signup-eye-icon" class="fa-solid fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">
+                New accounts register as <strong>Pharm-D Student</strong>. Hospital Admin can assign Doctor, Pharmacist, or Nurse roles.
+            </p>
+            <button type="submit" id="btn-signup-submit" class="w-full bg-teal-600 text-white py-2.5 rounded-lg font-medium hover:bg-teal-700 transition-transform hover:scale-[1.01] active:scale-[0.98] duration-200">
+                Create Account
+            </button>
+        </form>
+    </div>
+
+    <!-- ================= PERMANENT ADMIN CONTROL PANEL (MAIN VIEW FOR ADMIN) ================= -->
+    <div id="admin-screen" class="hidden w-full max-w-6xl h-[100dvh] md:h-[95dvh] bg-white dark:bg-gray-800 md:rounded-2xl shadow-xl flex flex-col overflow-hidden transition-colors duration-300 border border-gray-200 dark:border-gray-700">
+        
+        <!-- Admin Top Bar -->
+        <div class="bg-indigo-600 dark:bg-indigo-900 text-white px-4 py-3.5 sm:px-6 pt-[max(0.85rem,env(safe-area-inset-top))] flex flex-wrap justify-between items-center gap-2 shadow-md shrink-0 relative z-20">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <i class="fa-solid fa-user-shield text-xl shrink-0"></i>
+                <div class="min-w-0">
+                    <h2 class="text-base sm:text-xl font-bold truncate">Admin Control Panel</h2>
+                    <p class="text-[11px] sm:text-xs text-indigo-200 truncate">Permanent Workspace • Live User Alerts Enabled</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <!-- Notification Bell Dropdown Wrapper -->
+                <div id="admin-notif-wrapper" class="relative">
+                    <button type="button" id="admin-notif-bell-btn" onclick="toggleNotifDropdown(event)" class="relative text-white hover:text-yellow-200 bg-white/15 hover:bg-white/25 transition p-2 rounded-lg" title="New User Notifications">
+                        <i class="fa-solid fa-bell text-base"></i>
+                        <span id="admin-notif-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow animate-pulse">0</span>
+                    </button>
+
+                    <!-- Dropdown Menu -->
+                    <div id="admin-notif-dropdown" class="hidden absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl overflow-hidden z-50 text-gray-800 dark:text-gray-200">
+                        <div class="px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700/70 border-b border-gray-200 dark:border-gray-600 flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">New User Alerts</span>
+                            <button type="button" onclick="markAllNotificationsRead()" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Mark all read</button>
+                        </div>
+                        <div id="admin-notif-list" class="max-h-64 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
+                            <p class="p-4 text-xs text-center text-gray-400">No new user registrations.</p>
+                        </div>
+                        <div class="p-2.5 bg-gray-50 dark:bg-gray-700/50 border-t border-gray-200 dark:border-gray-600">
+                            <button type="button" id="desktop-notif-btn" onclick="requestDesktopNotifications()" class="w-full py-1.5 px-2.5 text-xs font-medium rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-desktop"></i> <span>Enable Desktop Alerts</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" id="admin-refresh-btn" onclick="loadAdminDashboard(false, true)" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 disabled:opacity-60 text-white px-2.5 py-1.5 sm:px-3 rounded-lg transition flex items-center gap-1.5" title="Refresh Users & Stats">
+                    <i id="admin-refresh-icon" class="fa-solid fa-rotate-right"></i>
+                    <span class="hidden sm:inline">Refresh</span>
+                </button>
+
+                <button type="button" onclick="switchAdminView('chat')" class="text-xs sm:text-sm bg-white text-indigo-700 hover:bg-indigo-50 font-semibold px-2.5 py-1.5 sm:px-3 rounded-lg transition flex items-center gap-1.5 shadow-sm" title="Switch to Clinical AI Chat">
+                    <i class="fa-solid fa-comments"></i>
+                    <span>Clinical Chat</span>
+                </button>
+
+                <button type="button" onclick="toggleDarkMode()" class="text-white hover:text-yellow-300 transition text-base p-2 rounded-lg hover:bg-white/10" title="Toggle Dark Mode">
+                    <i id="admin-theme-icon" class="fa-solid fa-moon"></i>
+                </button>
+
+                <button type="button" onclick="logout()" class="text-xs sm:text-sm bg-red-600 hover:bg-red-700 text-white font-medium px-2.5 py-1.5 sm:px-3 rounded-lg transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span class="hidden sm:inline">Logout</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Admin Scrollable Content -->
+        <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-gray-50 dark:bg-gray-900">
+            
+            <!-- Feedback Toast -->
+            <div id="admin-toast" class="hidden text-sm font-medium px-4 py-3 rounded-xl"></div>
+
+            <!-- System Stats Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-white dark:bg-gray-800 border border-blue-100 dark:border-gray-700 rounded-xl p-4 shadow-sm">
+                    <p class="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase">Total Users</p>
+                    <p id="stat-total-users" class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white mt-1">-</p>
+                </div>
+                <div class="bg-white dark:bg-gray-800 border border-emerald-100 dark:border-gray-700 rounded-xl p-4 shadow-sm">
+                    <p class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase">Active Accounts</p>
+                    <p id="stat-active-users" class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white mt-1">-</p>
+                </div>
+                <div class="bg-white dark:bg-gray-800 border border-purple-100 dark:border-gray-700 rounded-xl p-4 shadow-sm">
+                    <p class="text-xs font-semibold text-purple-600 dark:text-purple-400 uppercase">Total Chats</p>
+                    <p id="stat-total-chats" class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white mt-1">-</p>
+                </div>
+                <div class="bg-white dark:bg-gray-800 border border-amber-100 dark:border-gray-700 rounded-xl p-4 shadow-sm">
+                    <p class="text-xs font-semibold text-amber-600 dark:text-amber-400 uppercase">Rx Uploaded</p>
+                    <p id="stat-total-rx" class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white mt-1">-</p>
+                </div>
+            </div>
+
+            <!-- Search & Role Filter Bar -->
+            <div class="bg-white dark:bg-gray-800 p-3.5 sm:p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                    <input type="text" id="admin-user-search" oninput="filterAdminUsers()" placeholder="Search by name, username, or email..." class="w-full pl-9 pr-3 py-2 text-sm border dark:border-gray-600 rounded-xl dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <select id="admin-role-filter" onchange="filterAdminUsers()" class="px-3 py-2 text-sm border dark:border-gray-600 rounded-xl dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <option value="ALL">All Roles</option>
+                    <option value="Admin">Admin</option>
+                    <option value="Doctor">Doctor</option>
+                    <option value="Pharmacist">Pharmacist</option>
+                    <option value="Nurse">Nurse</option>
+                    <option value="Pharm-D Student">Pharm-D Student</option>
+                </select>
+            </div>
+
+            <!-- Users Table -->
+            <div class="bg-white dark:bg-gray-800 overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-gray-100 dark:bg-gray-700/80 text-gray-700 dark:text-gray-200 text-xs uppercase">
+                            <th class="py-3.5 px-4">User</th>
+                            <th class="py-3.5 px-4">Assigned Role</th>
+                            <th class="py-3.5 px-4">Activity</th>
+                            <th class="py-3.5 px-4">Status</th>
+                            <th class="py-3.5 px-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-users-tbody" class="divide-y divide-gray-200 dark:divide-gray-700 text-gray-800 dark:text-gray-200">
+                        <tr>
+                            <td colspan="5" class="py-8 text-center text-gray-400">
+                                <i class="fa-solid fa-spinner fa-spin mr-2"></i> Loading users...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 
-    <!-- MAIN APP CONTAINER (With Sidebar) -->
-    <div id="chat-screen" class="hidden w-full max-w-6xl h-screen md:h-[95vh] bg-white dark:bg-gray-800 md:rounded-2xl shadow-xl flex overflow-hidden transition-colors duration-300 relative">
+    <!-- ================= MAIN CHAT APP CONTAINER (With Sidebar) ================= -->
+    <div id="chat-screen" class="hidden w-full max-w-6xl h-[100dvh] md:h-[95dvh] bg-white dark:bg-gray-800 md:rounded-2xl shadow-xl flex overflow-hidden transition-colors duration-300 relative">
         
         <!-- SIDEBAR BACKDROP (For Mobile) -->
-        <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black bg-opacity-50 z-40 hidden md:hidden transition-opacity duration-300"></div>
+        <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/50 z-40 hidden md:hidden transition-opacity duration-300"></div>
 
         <!-- SIDEBAR (Left Side) -->
-        <div id="sidebar" class="absolute md:relative z-50 h-full w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 flex flex-col transition-all duration-300 ease-in-out transform -translate-x-full md:translate-x-0 overflow-hidden">
-            <div class="p-4 border-b border-gray-200 dark:border-gray-700">
+        <div id="sidebar" class="fixed md:relative inset-y-0 left-0 z-50 h-full w-72 md:w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 flex flex-col transition-all duration-300 ease-in-out transform -translate-x-full md:translate-x-0 overflow-hidden shadow-2xl md:shadow-none">
+            <div class="p-4 border-b border-gray-200 dark:border-gray-700 pt-[max(1rem,env(safe-area-inset-top))]">
+                <div class="flex items-center justify-between mb-3 md:hidden">
+                    <span class="text-sm font-bold text-gray-700 dark:text-gray-200">Menu</span>
+                    <button type="button" onclick="toggleSidebar()" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 p-1">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
                 <!-- New Chat Button -->
-                <button onclick="startNewChat()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
+                <button type="button" onclick="startNewChat()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
                     <i class="fa-solid fa-plus"></i> New Chat
                 </button>
                 
                 <!-- Case Solver Button -->
-                <button id="btn-case-solver" onclick="document.getElementById('case-assessment-modal').classList.remove('hidden')" class="w-full mt-2 bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-lg flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
+                <button type="button" id="btn-case-solver" onclick="openCaseSolverModal()" class="w-full mt-2 bg-teal-600 hover:bg-teal-700 text-white py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
                     <i class="fa-solid fa-stethoscope"></i> Case Solver
+                </button>
+
+                <!-- Back to Admin Panel Button (Visible ONLY for Admin Role) -->
+                <button type="button" id="btn-admin-panel" onclick="switchAdminView('admin')" class="hidden relative w-full mt-2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200 shadow-sm">
+                    <i class="fa-solid fa-user-shield"></i> Admin Panel
+                    <span id="sidebar-admin-notif-badge" class="hidden ml-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">0</span>
                 </button>
             </div>
             
             <!-- Chat History List -->
-            <div class="flex-1 overflow-y-auto p-4 space-y-2" id="chat-history-list">
+            <div class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-1.5" id="chat-history-list">
                 <p class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-2">Recent Chats</p>
                 <div class="text-gray-500 text-sm text-center mt-10">No previous chats</div>
             </div>
 
-            <!-- Logout Button in Sidebar -->
-            <div class="p-4 border-t border-gray-200 dark:border-gray-700">
-                <button onclick="logout()" class="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
+            <!-- User Role Badge & Logout Button in Sidebar -->
+            <div class="p-4 border-t border-gray-200 dark:border-gray-700 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-2">
+                <div id="sidebar-user-badge" class="text-xs text-center text-gray-500 dark:text-gray-400 truncate"></div>
+                <button type="button" onclick="logout()" class="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-medium transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
                     <i class="fa-solid fa-right-from-bracket mr-1"></i> Logout
                 </button>
             </div>
         </div>
 
         <!-- MAIN CHAT AREA (Right Side) -->
-        <div class="flex-1 flex flex-col bg-gray-50 dark:bg-gray-900 h-full relative transition-colors duration-300 w-full overflow-hidden">
+        <div class="flex-1 flex flex-col bg-gray-50 dark:bg-gray-900 h-full min-w-0 relative transition-colors duration-300 overflow-hidden">
             
             <!-- Header -->
-            <div class="bg-blue-600 dark:bg-blue-800 text-white p-4 flex justify-between items-center shadow-md z-10 transition-colors duration-300">
-                <div class="flex items-center gap-3">
-                    <button onclick="toggleSidebar()" class="text-white hover:text-gray-200 transition text-lg hover:scale-110 active:scale-95 duration-200">
+            <div class="bg-blue-600 dark:bg-blue-800 text-white px-3 py-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] flex justify-between items-center gap-2 shadow-md z-10 transition-colors duration-300 shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <button type="button" onclick="toggleSidebar()" class="text-white hover:text-gray-200 transition text-lg p-1.5 rounded-lg hover:bg-blue-700/50 active:scale-95 duration-200 shrink-0" aria-label="Toggle Menu">
                         <i class="fa-solid fa-bars"></i>
                     </button>
-                    <div>
-                        <h2 class="text-lg font-bold"><i class="fa-solid fa-robot mr-1"></i>Clinical AI Assistant</h2>
-                        <p class="text-xs text-blue-200 dark:text-blue-300 hidden sm:block">Indoor & Post-Op Medications</p>
+                    <div class="min-w-0">
+                        <h2 class="text-base sm:text-lg font-bold truncate">
+                            Clinical AI Assistant
+                        </h2>
+                        <p class="text-[11px] sm:text-xs text-blue-200 dark:text-blue-300 hidden sm:block truncate">Indoor & Post-Op Medications</p>
                     </div>
                 </div>
                 
-                <div class="flex gap-2 items-center">
-                    <button onclick="toggleDarkMode()" class="text-white hover:text-yellow-300 transition text-lg mr-2 hover:scale-110 active:scale-95 duration-200" title="Toggle Dark Mode">
+                <div class="flex gap-1.5 sm:gap-2 items-center shrink-0">
+                    <!-- Header Quick Switch back to Admin Panel (Visible ONLY for Admin Role) -->
+                    <button type="button" id="header-admin-btn" onclick="switchAdminView('admin')" class="hidden relative text-xs sm:text-sm bg-indigo-950/70 hover:bg-indigo-950 text-white font-medium px-2.5 py-1.5 rounded-lg transition-transform active:scale-95 flex items-center gap-1.5 shrink-0 border border-indigo-400/30" title="Back to Admin Panel">
+                        <i class="fa-solid fa-user-shield"></i>
+                        <span class="hidden sm:inline">Admin Panel</span>
+                        <span id="header-admin-notif-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">0</span>
+                    </button>
+
+                    <button type="button" onclick="toggleDarkMode()" class="text-white hover:text-yellow-300 transition text-base sm:text-lg p-2 rounded-lg hover:bg-blue-700/50 active:scale-95 duration-200" title="Toggle Dark Mode">
                         <i id="theme-icon" class="fa-solid fa-moon"></i>
                     </button>
 
                     <!-- Upload Rx Button -->
-                    <button id="btn-upload-rx" onclick="document.getElementById('prescription-upload').click()" class="text-sm bg-white text-blue-600 px-3 py-1 rounded hover:bg-gray-100 transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-sm duration-200">
-                        <i class="fa-solid fa-upload"></i> <span class="hidden sm:inline">Upload Rx</span>
+                    <button type="button" id="btn-upload-rx" onclick="document.getElementById('prescription-upload').click()" class="text-xs sm:text-sm bg-white text-blue-600 font-medium px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg hover:bg-gray-100 transition-transform active:scale-95 shadow-sm duration-200 flex items-center gap-1.5 shrink-0" title="Upload Prescription">
+                        <i class="fa-solid fa-upload"></i>
+                        <span class="hidden xs:inline sm:inline">Upload Rx</span>
                     </button>
                     <input type="file" id="prescription-upload" accept="image/*" class="hidden" onchange="uploadPrescription(event)">
                 </div>
             </div>
 
             <!-- Chat Area -->
-            <div id="chat-box" class="flex-1 p-4 overflow-y-auto space-y-4">
+            <div id="chat-box" class="flex-1 px-3 py-4 sm:p-4 overflow-y-auto space-y-3 sm:space-y-4">
                 <!-- Messages will load here -->
             </div>
 
             <!-- Input Area -->
-            <div class="p-4 bg-white dark:bg-gray-800 border-t dark:border-gray-700 transition-colors duration-300">
-                <div class="flex gap-2 items-end">
-                    <textarea id="chat-input" rows="1" onkeydown="handleEnter(event)" oninput="autoResizeTextarea(this)" class="flex-1 p-3 border dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white transition-shadow duration-200 resize-none overflow-y-auto" style="max-height: 120px;" placeholder="Type your clinical query here... (Shift+Enter for new line)"></textarea>
+            <div class="px-3 py-2.5 sm:p-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] bg-white dark:bg-gray-800 border-t dark:border-gray-700 transition-colors duration-300 shrink-0">
+                <div class="flex gap-1.5 sm:gap-2 items-end">
+                    <textarea id="chat-input" rows="1" onkeydown="handleEnter(event)" oninput="autoResizeTextarea(this)" class="flex-1 min-w-0 px-3 py-2.5 text-base sm:text-sm border dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white transition-shadow duration-200 resize-none overflow-y-auto leading-snug" style="min-height: 44px; max-height: 120px;" placeholder="Ask a clinical query..."></textarea>
                     
-                    <button onclick="startVoiceRecognition()" id="mic-btn" class="bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200 px-4 py-3 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500 transition-transform hover:scale-105 active:scale-95 duration-200">
+                    <button type="button" onclick="startVoiceRecognition()" id="mic-btn" class="h-[44px] w-[44px] shrink-0 flex items-center justify-center bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-500 transition-transform active:scale-95 duration-200" title="Voice Input">
                         <i class="fa-solid fa-microphone"></i>
                     </button>
 
-                    <button onclick="sendMessage()" class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200 shadow-md">
+                    <button type="button" onclick="sendMessage()" class="h-[44px] px-4 sm:px-5 shrink-0 flex items-center justify-center bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-transform active:scale-95 duration-200 shadow-md" title="Send">
                         <i class="fa-solid fa-paper-plane"></i>
                     </button>
                 </div>
-                <p class="text-xs text-center text-gray-400 mt-2">⚠️ AI can make mistakes. Verify clinical data.</p>
+                <p class="text-[11px] text-center text-gray-400 mt-1.5">⚠️ AI can make mistakes. Verify clinical data.</p>
             </div>
         </div>
     </div>
 
     <!-- ================= CUSTOM DELETE MODAL ================= -->
-    <div id="delete-modal" class="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 hidden backdrop-blur-sm transition-opacity">
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 w-96 shadow-2xl modal-enter">
-            <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2">This chat can't be recovered.</h3>
+    <div id="delete-modal" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 hidden backdrop-blur-sm transition-opacity p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl modal-enter">
+            <h3 class="text-lg sm:text-xl font-bold text-gray-800 dark:text-gray-100 mb-2">This chat can't be recovered.</h3>
             <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">Share links from it will be disabled.</p>
             
             <div class="flex justify-end gap-3">
-                <button onclick="closeDeleteModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition-transform active:scale-95 duration-200">
+                <button type="button" onclick="closeDeleteModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition-transform active:scale-95 duration-200">
                     Cancel
                 </button>
-                <button onclick="executeDelete()" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-700 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
+                <button type="button" onclick="executeDelete()" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-700 transition-transform active:scale-95 duration-200">
                     Delete chat
                 </button>
             </div>
@@ -220,16 +439,16 @@
     </div>
 
     <!-- ================= CUSTOM RENAME MODAL ================= -->
-    <div id="rename-modal" class="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 hidden backdrop-blur-sm transition-opacity">
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 w-96 shadow-2xl modal-enter">
-            <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">Rename Chat</h3>
-            <input type="text" id="rename-input" class="w-full p-2 mb-4 border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white transition-shadow duration-200">
+    <div id="rename-modal" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 hidden backdrop-blur-sm transition-opacity p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl modal-enter">
+            <h3 class="text-lg sm:text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">Rename Chat</h3>
+            <input type="text" id="rename-input" onkeydown="if(event.key==='Enter') executeRename()" class="w-full p-2.5 mb-4 text-base sm:text-sm border dark:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white transition-shadow duration-200">
             
             <div class="flex justify-end gap-3">
-                <button onclick="closeRenameModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition-transform active:scale-95 duration-200">
+                <button type="button" onclick="closeRenameModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition-transform active:scale-95 duration-200">
                     Cancel
                 </button>
-                <button onclick="executeRename()" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
+                <button type="button" onclick="executeRename()" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-transform active:scale-95 duration-200">
                     Save
                 </button>
             </div>
@@ -237,42 +456,42 @@
     </div>
 
     <!-- ================= CLINICAL CASE ASSESSMENT MODAL ================= -->
-    <div id="case-assessment-modal" class="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 z-50 hidden backdrop-blur-sm transition-opacity overflow-y-auto">
-        <div class="flex min-h-full items-center justify-center p-4 sm:p-6">
-            <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 w-full max-w-2xl shadow-2xl modal-enter my-8">
+    <div id="case-assessment-modal" class="fixed inset-0 bg-black/60 z-50 hidden backdrop-blur-sm transition-opacity overflow-y-auto">
+        <div class="flex min-h-full items-center justify-center p-3 sm:p-6">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 sm:p-6 w-full max-w-2xl shadow-2xl modal-enter my-4 sm:my-8">
                 <div class="flex justify-between items-center mb-4">
-                    <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100">Clinical Case Assessment</h3>
-                    <button onclick="document.getElementById('case-assessment-modal').classList.add('hidden')" class="text-gray-500 hover:text-red-500 transition-colors">
+                    <h3 class="text-lg sm:text-xl font-bold text-gray-800 dark:text-gray-100">Clinical Case Assessment</h3>
+                    <button type="button" onclick="document.getElementById('case-assessment-modal').classList.add('hidden')" class="text-gray-500 hover:text-red-500 p-1 transition-colors">
                         <i class="fa-solid fa-xmark text-xl"></i>
                     </button>
                 </div>
 
-                <form id="assessment-form" onsubmit="submitAssessment(event)" class="space-y-4">
+                <form id="assessment-form" onsubmit="submitAssessment(event)" class="space-y-3 sm:space-y-4">
                     <!-- Patient information -->
-                    <div class="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg border dark:border-gray-600">
+                    <div class="bg-gray-50 dark:bg-gray-700 p-3.5 sm:p-4 rounded-xl border dark:border-gray-600">
                         <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300 mb-3 border-b pb-2 dark:border-gray-600">Patient information</h4>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Age</label>
-                                <input type="number" id="assess-age" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="65" required>
+                                <input type="number" id="assess-age" class="mt-1 w-full p-2 text-base sm:text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="65" required>
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Surgery type</label>
-                                <select id="assess-surgery" onchange="toggleOtherSurgeryInput()" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white">
+                                <select id="assess-surgery" onchange="toggleOtherSurgeryInput()" class="mt-1 w-full p-2 text-base sm:text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white">
                                     <option value="Abdominal surgery">Abdominal surgery</option>
                                     <option value="Orthopedic surgery">Orthopedic surgery</option>
                                     <option value="Cardiac surgery">Cardiac surgery</option>
                                     <option value="Other">Other</option>
                                 </select>
-                                <input type="text" id="assess-surgery-other" class="mt-2 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white hidden" placeholder="Specify surgery type...">
+                                <input type="text" id="assess-surgery-other" class="mt-2 w-full p-2 text-base sm:text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white hidden" placeholder="Specify surgery type...">
                             </div>
                         </div>
                     </div>
 
                     <!-- Kidney Condition -->
-                    <div class="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg border dark:border-gray-600">
+                    <div class="bg-gray-50 dark:bg-gray-700 p-3.5 sm:p-4 rounded-xl border dark:border-gray-600">
                         <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300 mb-3 border-b pb-2 dark:border-gray-600">Kidney condition</h4>
-                        <div class="space-y-2 text-sm text-gray-700 dark:text-gray-300">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-700 dark:text-gray-300">
                             <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="kidney" value="Chronic Kidney Disease (CKD)" checked class="text-blue-600"> Chronic Kidney Disease (CKD)</label>
                             <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="kidney" value="Acute Kidney Injury (AKI)" class="text-blue-600"> Acute Kidney Injury (AKI)</label>
                             <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="kidney" value="CKD with AKI" class="text-blue-600"> CKD with AKI</label>
@@ -281,21 +500,21 @@
                     </div>
 
                     <!-- Labs & Dialysis -->
-                    <div class="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg border dark:border-gray-600">
+                    <div class="bg-gray-50 dark:bg-gray-700 p-3.5 sm:p-4 rounded-xl border dark:border-gray-600">
                         <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300 mb-3 border-b pb-2 dark:border-gray-600">Labs & Dialysis</h4>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 mb-3">
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Serum creatinine (with unit)</label>
-                                <input type="text" id="assess-creatinine" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="e.g. 2.1 mg/dL">
+                                <input type="text" id="assess-creatinine" class="mt-1 w-full p-2 text-base sm:text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="e.g. 2.1 mg/dL">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">eGFR</label>
-                                <input type="text" id="assess-egfr" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="e.g. 25 mL/min/1.73m²">
+                                <input type="text" id="assess-egfr" class="mt-1 w-full p-2 text-base sm:text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="e.g. 25 mL/min/1.73m²">
                             </div>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">Dialysis?</label>
-                            <div class="flex gap-4 text-sm text-gray-700 dark:text-gray-300">
+                            <div class="flex flex-wrap gap-4 text-sm text-gray-700 dark:text-gray-300">
                                 <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="dialysis" value="Yes" class="text-blue-600"> Yes</label>
                                 <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="dialysis" value="No" checked class="text-blue-600"> No</label>
                                 <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="dialysis" value="Unknown" class="text-blue-600"> Unknown</label>
@@ -304,22 +523,22 @@
                     </div>
 
                     <!-- Medicines & Details -->
-                    <div class="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg border dark:border-gray-600">
+                    <div class="bg-gray-50 dark:bg-gray-700 p-3.5 sm:p-4 rounded-xl border dark:border-gray-600">
                          <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300 mb-3 border-b pb-2 dark:border-gray-600">Medications & Details</h4>
                          <div class="space-y-3">
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Current post op medicines</label>
-                                <textarea id="assess-medicines" rows="2" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="Medicine name, dose and frequency"></textarea>
+                                <textarea id="assess-medicines" rows="2" class="mt-1 w-full p-2 text-base sm:text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="Medicine name, dose and frequency"></textarea>
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Other details (optional)</label>
-                                <textarea id="assess-other" rows="2" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="Weight, potassium, urine output, creatinine trend, allergies, etc."></textarea>
+                                <textarea id="assess-other" rows="2" class="mt-1 w-full p-2 text-base sm:text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white" placeholder="Weight, potassium, urine output, creatinine trend, allergies, etc."></textarea>
                             </div>
                          </div>
                     </div>
 
                     <!-- Submit Button -->
-                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-md flex justify-center items-center gap-2">
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-transform active:scale-[0.98] shadow-md flex justify-center items-center gap-2">
                         <i class="fa-solid fa-stethoscope"></i> Assess Patient Case
                     </button>
                 </form>
@@ -329,16 +548,103 @@
     <!-- ================================================================== -->
 
     <script>
-        // YAHAN API_URL UPDATE KIYA GAYA HAI
-        const API_URL = "https://muneeb105.pythonanywhere.com";
+        // AUTOMATIC API_URL (Works on Dev Tunnels, Cloud Hosts, and Localhost)
+        const API_URL = window.location.protocol.startsWith("http")
+            ? window.location.origin
+            : "http://127.0.0.1:8000";
+
+        // One-time cleanup of legacy shared localStorage token so tabs stay independent
+        try {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user_role");
+        } catch (e) {}
+
         let currentConversationId = null;
         let chatIdToDelete = null;
         let chatIdToRename = null;
+        let cachedConversations = [];
+        let cachedAdminUsers = [];
+        let currentLoggedInUserId = null;
+        let adminToastTimer = null;
+
+        // Admin Notification State
+        let adminPollInterval = null;
+        let isPollingAdmin = false;
+        let unreadNewUsers = [];
+        const seenAlertIds = new Set();
+        const LAST_SEEN_KEY = "admin_last_seen_user_id";
+
+        // ---------------- Safe HTML Escaping ----------------
+        function escapeHtml(text) {
+            if (text === null || text === undefined) return "";
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function formatShortTime(isoStr) {
+            if (!isoStr) return "Just now";
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return "Recently";
+            return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+
+        // ---------------- Auth Tabs (Login / Sign Up) ----------------
+        function switchAuthTab(tab) {
+            const loginTab = document.getElementById('tab-login');
+            const signupTab = document.getElementById('tab-signup');
+            const loginBox = document.getElementById('login-form-box');
+            const signupBox = document.getElementById('signup-form-box');
+            const msgBox = document.getElementById('auth-message');
+
+            msgBox.classList.add('hidden');
+
+            if (tab === 'login') {
+                loginTab.className = "py-2 text-sm font-semibold rounded-lg bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-sm transition-all";
+                signupTab.className = "py-2 text-sm font-semibold rounded-lg text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all";
+                loginBox.classList.remove('hidden');
+                signupBox.classList.add('hidden');
+            } else {
+                signupTab.className = "py-2 text-sm font-semibold rounded-lg bg-white dark:bg-gray-800 text-teal-600 dark:text-teal-400 shadow-sm transition-all";
+                loginTab.className = "py-2 text-sm font-semibold rounded-lg text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all";
+                signupBox.classList.remove('hidden');
+                loginBox.classList.add('hidden');
+            }
+        }
+
+        function showAuthMessage(text, isError = true) {
+            const msgBox = document.getElementById('auth-message');
+            msgBox.textContent = text;
+            msgBox.classList.remove('hidden', 'bg-red-50', 'text-red-600', 'dark:bg-red-900/30', 'dark:text-red-300', 'bg-emerald-50', 'text-emerald-700', 'dark:bg-emerald-900/30', 'dark:text-emerald-300');
+            if (isError) {
+                msgBox.classList.add('bg-red-50', 'text-red-600', 'dark:bg-red-900/30', 'dark:text-red-300');
+            } else {
+                msgBox.classList.add('bg-emerald-50', 'text-emerald-700', 'dark:bg-emerald-900/30', 'dark:text-emerald-300');
+            }
+        }
+
+        // ---------------- Password Visibility Toggle ----------------
+        function togglePasswordVisibility(inputId, iconId) {
+            const pwdInput = document.getElementById(inputId);
+            const eyeIcon = document.getElementById(iconId);
+            if (pwdInput.type === 'password') {
+                pwdInput.type = 'text';
+                eyeIcon.classList.remove('fa-eye');
+                eyeIcon.classList.add('fa-eye-slash');
+            } else {
+                pwdInput.type = 'password';
+                eyeIcon.classList.remove('fa-eye-slash');
+                eyeIcon.classList.add('fa-eye');
+            }
+        }
 
         // ---------------- Textarea Auto-Resize & Enter Key Logic ----------------
         function autoResizeTextarea(textarea) {
-            textarea.style.height = 'auto'; 
-            textarea.style.height = textarea.scrollHeight + 'px'; 
+            textarea.style.height = '44px'; 
+            textarea.style.height = Math.max(44, textarea.scrollHeight) + 'px'; 
         }
 
         function handleEnter(event) {
@@ -351,6 +657,7 @@
         // ---------------- Dynamic Greeting Logic ----------------
         function getGreetingMessage(role) {
             const greetings = {
+                'Admin': 'Welcome Admin! You have full clinical assistant access along with the Admin Control Panel for managing users and roles.',
                 'Nurse': 'Hello Nurse! I am your Clinical AI Assistant. How can I help you with dosage verification, drug interactions, or post-operative care today?',
                 'Doctor': 'Welcome Doctor! I am ready to assist you with clinical case assessments, medication safety reviews, and therapeutic recommendations.',
                 'Pharmacist': 'Welcome Pharmacist! You can upload prescriptions for OCR extraction, solve clinical cases, or ask about medication interactions.',
@@ -365,8 +672,8 @@
                 const greeting = getGreetingMessage(role);
                 chatBox.innerHTML = `
                     <div class="flex items-start animate-fade-in-up">
-                        <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg p-3 max-w-[80%] shadow-sm transition-colors duration-300">
-                            <p class="text-sm text-gray-800 dark:text-gray-200">${greeting}</p>
+                        <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-xl p-3 max-w-[90%] sm:max-w-[80%] shadow-sm transition-colors duration-300">
+                            <p class="text-sm text-gray-800 dark:text-gray-200">${escapeHtml(greeting)}</p>
                             <p class="text-xs text-gray-400 mt-1">AI Assistant</p>
                         </div>
                     </div>
@@ -374,15 +681,20 @@
             }
         }
 
-        // ---------------- RBAC Logic ----------------
-        function applyRolePermissions(role) {
+        // ---------------- RBAC & View Routing Logic ----------------
+        function applyRolePermissions(role, username = "") {
             if (!role) return; 
 
             const btnCaseSolver = document.getElementById('btn-case-solver');
             const btnUploadRx = document.getElementById('btn-upload-rx');
+            const btnAdminPanel = document.getElementById('btn-admin-panel');
+            const headerAdminBtn = document.getElementById('header-admin-btn');
+            const badge = document.getElementById('sidebar-user-badge');
 
             btnCaseSolver.classList.remove('hidden');
             btnUploadRx.classList.remove('hidden');
+            btnAdminPanel.classList.add('hidden');
+            headerAdminBtn.classList.add('hidden');
 
             if (role === 'Nurse') {
                 btnCaseSolver.classList.add('hidden');
@@ -391,23 +703,70 @@
             else if (role === 'Doctor') {
                 btnUploadRx.classList.add('hidden');
             }
+            else if (role === 'Admin') {
+                btnAdminPanel.classList.remove('hidden');
+                headerAdminBtn.classList.remove('hidden');
+            }
+
+            if (badge) {
+                badge.innerHTML = `<i class="fa-solid fa-circle-user mr-1"></i> ${username ? escapeHtml(username) + ' • ' : ''}<strong>${escapeHtml(role)}</strong>`;
+            }
 
             renderGreeting(role);
         }
 
+        function switchAdminView(targetView) {
+            const adminScreen = document.getElementById('admin-screen');
+            const chatScreen = document.getElementById('chat-screen');
+
+            if (window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('sidebar-backdrop').classList.add('hidden');
+            }
+
+            if (targetView === 'admin') {
+                chatScreen.classList.add('hidden');
+                adminScreen.classList.remove('hidden');
+                loadAdminDashboard();
+            } else {
+                adminScreen.classList.add('hidden');
+                chatScreen.classList.remove('hidden');
+                loadChatHistory();
+            }
+        }
+
         async function fetchUserRole() {
-            const token = localStorage.getItem("token");
+            const token = sessionStorage.getItem("token");
             if (!token) return null;
 
             try {
                 const response = await fetch(`${API_URL}/auth/me`, {
+                    cache: "no-store",
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (response.ok) {
                     const data = await response.json();
-                    localStorage.setItem("user_role", data.role); 
-                    applyRolePermissions(data.role);
+                    currentLoggedInUserId = data.id;
+                    sessionStorage.setItem("user_role", data.role); 
+                    applyRolePermissions(data.role, data.username);
+
+                    document.getElementById("login-screen").classList.add("hidden");
+
+                    if (data.role === 'Admin') {
+                        document.getElementById("chat-screen").classList.add("hidden");
+                        document.getElementById("admin-screen").classList.remove("hidden");
+                        updateDesktopNotifButton();
+                        await loadAdminDashboard(true);
+                        startAdminNotificationPolling();
+                    } else {
+                        stopAdminNotificationPolling();
+                        document.getElementById("admin-screen").classList.add("hidden");
+                        document.getElementById("chat-screen").classList.remove("hidden");
+                        loadChatHistory();
+                    }
                     return data.role;
+                } else {
+                    logout();
                 }
             } catch (err) {
                 console.error("Failed to fetch user role");
@@ -416,25 +775,33 @@
         }
 
         // ---------------- Dark Mode Logic ----------------
+        function syncThemeIcons() {
+            const isDark = document.documentElement.classList.contains('dark');
+            const icons = [document.getElementById('theme-icon'), document.getElementById('admin-theme-icon')];
+            icons.forEach(icon => {
+                if (!icon) return;
+                if (isDark) {
+                    icon.classList.remove('fa-moon');
+                    icon.classList.add('fa-sun');
+                } else {
+                    icon.classList.remove('fa-sun');
+                    icon.classList.add('fa-moon');
+                }
+            });
+        }
+
         function toggleDarkMode() {
             const html = document.documentElement;
-            const icon = document.getElementById('theme-icon');
             if (html.classList.contains('dark')) {
                 html.classList.remove('dark');
                 localStorage.setItem('theme', 'light');
-                icon.classList.remove('fa-sun');
-                icon.classList.add('fa-moon');
             } else {
                 html.classList.add('dark');
                 localStorage.setItem('theme', 'dark');
-                icon.classList.remove('fa-moon');
-                icon.classList.add('fa-sun');
-            } 
+            }
+            syncThemeIcons();
         }
-        if (document.documentElement.classList.contains('dark')) {
-            document.getElementById('theme-icon').classList.remove('fa-moon');
-            document.getElementById('theme-icon').classList.add('fa-sun');
-        }
+        syncThemeIcons();
 
         // ---------------- Sidebar Toggle ----------------
         function toggleSidebar() {
@@ -456,6 +823,14 @@
                     sidebar.classList.add('md:w-0', 'md:opacity-0', 'md:-translate-x-full');
                 }
             }
+        }
+
+        function openCaseSolverModal() {
+            if (window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('sidebar-backdrop').classList.add('hidden');
+            }
+            document.getElementById('case-assessment-modal').classList.remove('hidden');
         }
 
         // ---------------- Toggle Custom Surgery Input ----------------
@@ -492,7 +867,7 @@
                 const transcript = event.results[0][0].transcript;
                 const inputField = document.getElementById('chat-input');
                 inputField.value += transcript;
-                autoResizeTextarea(inputField); // Resize after adding text
+                autoResizeTextarea(inputField);
             };
 
             recognition.onend = function() {
@@ -511,11 +886,61 @@
             }
         }
 
-        // ---------------- Login & Logout ----------------
-        async function login() {
-            const username = document.getElementById("username").value;
+        // ---------------- Signup, Login & Logout (Per-Tab sessionStorage) ----------------
+        async function signup(event) {
+            event.preventDefault();
+            const fullName = document.getElementById("signup-fullname").value.trim();
+            const username = document.getElementById("signup-username").value.trim();
+            const email = document.getElementById("signup-email").value.trim();
+            const password = document.getElementById("signup-password").value;
+            const btn = document.getElementById("btn-signup-submit");
+
+            btn.disabled = true;
+            btn.textContent = "Creating account...";
+
+            try {
+                const response = await fetch(`${API_URL}/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: username,
+                        email: email,
+                        password: password,
+                        full_name: fullName
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    document.getElementById("signup-form-box").reset();
+                    switchAuthTab('login');
+                    document.getElementById("username").value = username;
+                    showAuthMessage("Account created successfully! Please log in.", false);
+                } else {
+                    showAuthMessage(data.detail || "Registration failed.", true);
+                }
+            } catch (err) {
+                showAuthMessage("Server error. Check backend connection.", true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Create Account";
+            }
+        }
+
+        async function login(event) {
+            if (event) event.preventDefault();
+            const username = document.getElementById("username").value.trim();
             const password = document.getElementById("password").value;
-            const errorDiv = document.getElementById("login-error");
+            const btn = document.getElementById("btn-login-submit");
+
+            if (!username || !password) {
+                showAuthMessage("Please enter username and password.", true);
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "Logging in...";
 
             try {
                 const response = await fetch(`${API_URL}/auth/login`, {
@@ -524,52 +949,501 @@
                     body: JSON.stringify({ username, password })
                 });
 
+                const data = await response.json();
+
                 if (response.ok) {
-                    const data = await response.json();
-                    localStorage.setItem("token", data.access_token);
-                    
-                    document.getElementById("login-screen").classList.add("hidden");
-                    document.getElementById("chat-screen").classList.remove("hidden");
-                    
+                    sessionStorage.setItem("token", data.access_token);
+                    document.getElementById('auth-message').classList.add('hidden');
                     await fetchUserRole();
-                    loadChatHistory();
                 } else {
-                    errorDiv.textContent = "Invalid credentials";
-                    errorDiv.classList.remove("hidden");
+                    showAuthMessage(data.detail || "Invalid credentials", true);
                 }
             } catch (err) {
-                errorDiv.textContent = "Server error. Check backend.";
-                errorDiv.classList.remove("hidden");
+                showAuthMessage("Server error. Check backend.", true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Login";
             }
         }
 
         function logout() {
-            localStorage.removeItem("token");
-            localStorage.removeItem("user_role");
-            document.getElementById("chat-screen").classList.add("hidden");
-            document.getElementById("login-screen").classList.remove("hidden");
+            stopAdminNotificationPolling();
+            unreadNewUsers = [];
+            seenAlertIds.clear();
+            updateNotificationUI();
+            document.getElementById("admin-notif-dropdown").classList.add("hidden");
+
+            sessionStorage.removeItem("token");
+            sessionStorage.removeItem("user_role");
+            currentLoggedInUserId = null;
             currentConversationId = null;
+            document.getElementById("chat-screen").classList.add("hidden");
+            document.getElementById("admin-screen").classList.add("hidden");
+            document.getElementById("login-screen").classList.remove("hidden");
             document.getElementById("chat-box").innerHTML = ""; 
         }
 
-        if (localStorage.getItem("token")) {
-            document.getElementById("login-screen").classList.add("hidden");
-            document.getElementById("chat-screen").classList.remove("hidden");
-            fetchUserRole(); 
-            loadChatHistory();
+        if (sessionStorage.getItem("token")) {
+            fetchUserRole();
+        }
+
+        // ================= ADMIN REAL-TIME NOTIFICATION SYSTEM =================
+        function playNotificationChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(660, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.35);
+            } catch (e) {}
+        }
+
+        function showFloatingAlert(title, subtitle) {
+            const container = document.getElementById('floating-toast-container');
+            if (!container) return;
+
+            const card = document.createElement('div');
+            card.className = "pointer-events-auto bg-white dark:bg-gray-800 border-l-4 border-indigo-600 shadow-2xl rounded-xl p-3.5 flex items-start gap-3 animate-fade-in-up border border-gray-200 dark:border-gray-700";
+            card.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-user-plus text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-xs font-bold text-gray-900 dark:text-white">${escapeHtml(title)}</p>
+                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">${escapeHtml(subtitle)}</p>
+                </div>
+                <button type="button" onclick="this.parentElement.remove()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-0.5">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            `;
+            container.appendChild(card);
+
+            setTimeout(() => {
+                if (card.parentElement) card.remove();
+            }, 6000);
+        }
+
+        function updateDesktopNotifButton() {
+            const btn = document.getElementById('desktop-notif-btn');
+            if (!btn) return;
+            if (!("Notification" in window)) {
+                btn.innerHTML = `<i class="fa-solid fa-ban"></i> <span>Desktop Alerts Not Supported</span>`;
+                btn.disabled = true;
+                return;
+            }
+            if (Notification.permission === "granted") {
+                btn.innerHTML = `<i class="fa-solid fa-check text-emerald-500"></i> <span>Desktop Alerts Active</span>`;
+            } else if (Notification.permission === "denied") {
+                btn.innerHTML = `<i class="fa-solid fa-bell-slash text-red-500"></i> <span>Blocked in Browser Settings</span>`;
+            } else {
+                btn.innerHTML = `<i class="fa-solid fa-desktop"></i> <span>Enable Desktop Alerts</span>`;
+            }
+        }
+
+        async function requestDesktopNotifications() {
+            if (!("Notification" in window)) return;
+            try {
+                const perm = await Notification.requestPermission();
+                updateDesktopNotifButton();
+                if (perm === "granted") {
+                    showFloatingAlert("Desktop Alerts Enabled", "You will receive popups when new users register.");
+                }
+            } catch (e) {}
+        }
+
+        function sendDesktopNotification(user) {
+            if (!("Notification" in window) || Notification.permission !== "granted") return;
+            try {
+                new Notification("New User Registered", {
+                    body: `${user.full_name || user.username} (@${user.username}) joined Clinical AI Chatbot.`
+                });
+            } catch (e) {}
+        }
+
+        function toggleNotifDropdown(event) {
+            event.stopPropagation();
+            document.getElementById('admin-notif-dropdown').classList.toggle('hidden');
+            updateDesktopNotifButton();
+        }
+
+        document.addEventListener('click', function(event) {
+            const wrapper = document.getElementById('admin-notif-wrapper');
+            const dropdown = document.getElementById('admin-notif-dropdown');
+            if (wrapper && dropdown && !wrapper.contains(event.target)) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        function updateNotificationUI() {
+            const count = unreadNewUsers.length;
+            const badges = [
+                document.getElementById('admin-notif-badge'),
+                document.getElementById('header-admin-notif-badge'),
+                document.getElementById('sidebar-admin-notif-badge')
+            ];
+            badges.forEach(b => {
+                if (!b) return;
+                if (count > 0) {
+                    b.textContent = count > 99 ? '99+' : String(count);
+                    b.classList.remove('hidden');
+                } else {
+                    b.classList.add('hidden');
+                }
+            });
+
+            const listEl = document.getElementById('admin-notif-list');
+            if (!listEl) return;
+            if (count === 0) {
+                listEl.innerHTML = `<p class="p-4 text-xs text-center text-gray-400">No unread user registrations.</p>`;
+            } else {
+                listEl.innerHTML = unreadNewUsers.map(u => `
+                    <div class="p-3 hover:bg-indigo-50/50 dark:hover:bg-gray-700/50 transition flex items-start gap-2.5">
+                        <div class="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0 mt-0.5">
+                            <i class="fa-solid fa-user-plus text-xs"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs font-bold text-gray-900 dark:text-white truncate">${escapeHtml(u.full_name || u.username)}</p>
+                            <p class="text-[11px] text-gray-500 dark:text-gray-400 truncate">@${escapeHtml(u.username)} • ${escapeHtml(u.role)}</p>
+                            <p class="text-[10px] text-gray-400 mt-0.5">${escapeHtml(formatShortTime(u.created_at))}</p>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function markAllNotificationsRead() {
+            const existingLastSeen = parseInt(localStorage.getItem(LAST_SEEN_KEY) || "0", 10) || 0;
+            const maxId = cachedAdminUsers.reduce((m, u) => Math.max(m, u.id), existingLastSeen);
+            localStorage.setItem(LAST_SEEN_KEY, String(maxId));
+            unreadNewUsers = [];
+            updateNotificationUI();
+            filterAdminUsers();
+            document.getElementById('admin-notif-dropdown').classList.add('hidden');
+        }
+
+        function handleIncomingUsers(users, isInitialLoad = false) {
+            const maxId = users.reduce((m, u) => Math.max(m, u.id), 0);
+            const storedRaw = localStorage.getItem(LAST_SEEN_KEY);
+
+            if (storedRaw === null) {
+                localStorage.setItem(LAST_SEEN_KEY, String(maxId));
+                unreadNewUsers = [];
+            } else {
+                const lastSeenId = parseInt(storedRaw, 10) || 0;
+                const freshUsers = users.filter(u => u.id > lastSeenId);
+
+                const newlyArrived = freshUsers.filter(u => !seenAlertIds.has(u.id));
+                newlyArrived.forEach(u => seenAlertIds.add(u.id));
+
+                unreadNewUsers = [...freshUsers].sort((a, b) => b.id - a.id);
+
+                if (newlyArrived.length > 0) {
+                    if (isInitialLoad) {
+                        showFloatingAlert(
+                            `${newlyArrived.length} new user${newlyArrived.length > 1 ? 's' : ''} registered`,
+                            "Open the bell icon to view new signups."
+                        );
+                    } else {
+                        newlyArrived.forEach(u => {
+                            showFloatingAlert(
+                                `New user joined: ${u.full_name || u.username}`,
+                                `@${u.username} • ${u.email}`
+                            );
+                            sendDesktopNotification(u);
+                        });
+                        playNotificationChime();
+                    }
+                }
+            }
+
+            // Show newest users at the top of the Admin table
+            cachedAdminUsers = [...users].sort((a, b) => b.id - a.id);
+            updateNotificationUI();
+            filterAdminUsers();
+        }
+
+        function startAdminNotificationPolling() {
+            stopAdminNotificationPolling();
+            adminPollInterval = setInterval(pollForNewUsers, 6000);
+        }
+
+        function stopAdminNotificationPolling() {
+            if (adminPollInterval) {
+                clearInterval(adminPollInterval);
+                adminPollInterval = null;
+            }
+        }
+
+        async function pollForNewUsers() {
+            if (isPollingAdmin || sessionStorage.getItem("user_role") !== 'Admin') return;
+            const token = sessionStorage.getItem("token");
+            if (!token) return;
+
+            isPollingAdmin = true;
+            try {
+                const [statsRes, usersRes] = await Promise.all([
+                    fetch(`${API_URL}/admin/stats`, {
+                        cache: "no-store",
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    }),
+                    fetch(`${API_URL}/admin/users`, {
+                        cache: "no-store",
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    })
+                ]);
+                if (statsRes.ok) {
+                    const stats = await statsRes.json();
+                    updateStatsUI(stats);
+                }
+                if (usersRes.ok) {
+                    const users = await usersRes.json();
+                    handleIncomingUsers(users, false);
+                }
+            } catch (err) {
+                // Silent fail during background poll
+            } finally {
+                isPollingAdmin = false;
+            }
+        }
+
+        // ================= ADMIN CONTROL PANEL LOGIC =================
+        function showAdminToast(message, isError = false) {
+            const toast = document.getElementById('admin-toast');
+            if (adminToastTimer) clearTimeout(adminToastTimer);
+            toast.textContent = message;
+            toast.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200', 'bg-red-50', 'text-red-700', 'border-red-200', 'border');
+            if (isError) {
+                toast.classList.add('bg-red-50', 'text-red-700', 'border', 'border-red-200');
+            } else {
+                toast.classList.add('bg-emerald-50', 'text-emerald-700', 'border', 'border-emerald-200');
+            }
+            adminToastTimer = setTimeout(() => toast.classList.add('hidden'), 3500);
+        }
+
+        function updateStatsUI(stats) {
+            document.getElementById('stat-total-users').textContent = stats.total_users;
+            document.getElementById('stat-active-users').textContent = stats.active_users;
+            document.getElementById('stat-total-chats').textContent = stats.total_conversations;
+            document.getElementById('stat-total-rx').textContent = stats.total_prescriptions;
+        }
+
+        async function loadAdminDashboard(isInitialLoad = false, isManualRefresh = false) {
+            const token = sessionStorage.getItem("token");
+            if (!token) return;
+
+            const refreshBtn = document.getElementById("admin-refresh-btn");
+            const refreshIcon = document.getElementById("admin-refresh-icon");
+            if (isManualRefresh && refreshBtn && refreshIcon) {
+                refreshBtn.disabled = true;
+                refreshIcon.classList.add("fa-spin");
+            }
+
+            try {
+                const [statsRes, usersRes] = await Promise.all([
+                    fetch(`${API_URL}/admin/stats`, {
+                        cache: "no-store",
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    }),
+                    fetch(`${API_URL}/admin/users`, {
+                        cache: "no-store",
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    })
+                ]);
+
+                let statsOk = false;
+                let usersOk = false;
+
+                if (statsRes.ok) {
+                    const stats = await statsRes.json();
+                    updateStatsUI(stats);
+                    statsOk = true;
+                } else if (isManualRefresh) {
+                    const err = await statsRes.json().catch(() => ({}));
+                    showAdminToast(err.detail || `Stats refresh failed (${statsRes.status})`, true);
+                }
+
+                if (usersRes.ok) {
+                    const users = await usersRes.json();
+                    handleIncomingUsers(users, isInitialLoad);
+                    usersOk = true;
+                } else {
+                    const err = await usersRes.json().catch(() => ({}));
+                    showAdminToast(err.detail || "Failed to load users", true);
+                }
+
+                if (isManualRefresh && statsOk && usersOk) {
+                    showAdminToast("Dashboard refreshed!", false);
+                }
+            } catch (err) {
+                showAdminToast("Error connecting to Admin API", true);
+            } finally {
+                if (isManualRefresh && refreshBtn && refreshIcon) {
+                    refreshBtn.disabled = false;
+                    refreshIcon.classList.remove("fa-spin");
+                }
+            }
+        }
+
+        function filterAdminUsers() {
+            const search = document.getElementById('admin-user-search').value.toLowerCase();
+            const roleFilter = document.getElementById('admin-role-filter').value;
+
+            const filtered = cachedAdminUsers.filter(u => {
+                const matchesSearch =
+                    u.username.toLowerCase().includes(search) ||
+                    u.email.toLowerCase().includes(search) ||
+                    (u.full_name && u.full_name.toLowerCase().includes(search));
+                const matchesRole = roleFilter === 'ALL' || u.role === roleFilter;
+                return matchesSearch && matchesRole;
+            });
+
+            renderAdminUsersTable(filtered);
+        }
+
+        function renderAdminUsersTable(users) {
+            const tbody = document.getElementById('admin-users-tbody');
+            if (users.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-gray-400">No matching users found.</td></tr>`;
+                return;
+            }
+
+            const availableRoles = ["Admin", "Doctor", "Pharmacist", "Nurse", "Pharm-D Student"];
+            const unreadIds = new Set(unreadNewUsers.map(u => u.id));
+
+            tbody.innerHTML = users.map(u => {
+                const isSelf = u.id === currentLoggedInUserId;
+                const isUnread = unreadIds.has(u.id);
+                const roleOptions = availableRoles.map(r =>
+                    `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`
+                ).join('');
+
+                return `
+                    <tr class="${isUnread ? 'bg-indigo-50/70 dark:bg-indigo-900/20' : ''} hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors">
+                        <td class="py-3.5 px-4">
+                            <div class="font-semibold text-gray-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                                <span>${escapeHtml(u.full_name || u.username)}</span>
+                                ${isSelf ? '<span class="text-[10px] bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200 px-1.5 py-0.5 rounded font-bold">YOU</span>' : ''}
+                                ${isUnread ? '<span class="text-[10px] bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300 px-1.5 py-0.5 rounded font-bold">NEW</span>' : ''}
+                            </div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400">@${escapeHtml(u.username)} • ${escapeHtml(u.email)}</div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <select onchange="adminChangeRole(${u.id}, this.value)" ${isSelf ? 'disabled' : ''} class="px-2.5 py-1.5 text-xs font-medium border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-indigo-500 disabled:opacity-60">
+                                ${roleOptions}
+                            </select>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                            <div><i class="fa-regular fa-message mr-1"></i> ${u.chat_count} chats</div>
+                            <div><i class="fa-solid fa-file-prescription mr-1"></i> ${u.rx_count} Rx</div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <button type="button" onclick="adminToggleStatus(${u.id}, ${!u.is_active})" ${isSelf ? 'disabled' : ''} class="px-2.5 py-1 rounded-full text-xs font-semibold transition ${u.is_active ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/40 dark:text-red-300'} disabled:opacity-60">
+                                ${u.is_active ? 'Active' : 'Inactive'}
+                            </button>
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            ${isSelf ? '<span class="text-xs text-gray-400 italic">Protected</span>' : `
+                            <button type="button" onclick="adminDeleteUser(${u.id})" class="text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/30 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Delete User">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>`}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function adminChangeRole(userId, newRole) {
+            const token = sessionStorage.getItem("token");
+            try {
+                const res = await fetch(`${API_URL}/admin/users/${userId}/role`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ role_name: newRole })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showAdminToast(data.message, false);
+                    loadAdminDashboard();
+                } else {
+                    showAdminToast(data.detail || "Failed to update role", true);
+                    loadAdminDashboard();
+                }
+            } catch (err) {
+                showAdminToast("Server error updating role", true);
+            }
+        }
+
+        async function adminToggleStatus(userId, newStatus) {
+            const token = sessionStorage.getItem("token");
+            try {
+                const res = await fetch(`${API_URL}/admin/users/${userId}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ is_active: newStatus })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showAdminToast(data.message, false);
+                    loadAdminDashboard();
+                } else {
+                    showAdminToast(data.detail || "Failed to update status", true);
+                }
+            } catch (err) {
+                showAdminToast("Server error updating status", true);
+            }
+        }
+
+        async function adminDeleteUser(userId) {
+            const target = cachedAdminUsers.find(u => u.id === userId);
+            const username = target ? target.username : `ID #${userId}`;
+            if (!confirm(`Are you sure you want to permanently delete user "${username}" and all their chats?`)) return;
+
+            const token = sessionStorage.getItem("token");
+            try {
+                const res = await fetch(`${API_URL}/admin/users/${userId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showAdminToast(data.message, false);
+                    loadAdminDashboard();
+                } else {
+                    showAdminToast(data.detail || "Failed to delete user", true);
+                }
+            } catch (err) {
+                showAdminToast("Server error deleting user", true);
+            }
         }
 
         // ---------------- Chat History Logic ----------------
         async function loadChatHistory() {
-            const token = localStorage.getItem("token");
+            const token = sessionStorage.getItem("token");
             if (!token) return;
             
             try {
                 const response = await fetch(`${API_URL}/chat/history`, {
+                    cache: "no-store",
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (response.ok) {
                     const conversations = await response.json();
+                    cachedConversations = conversations;
                     const listDiv = document.getElementById("chat-history-list");
                     
                     if (conversations.length === 0) {
@@ -580,16 +1454,16 @@
                     let html = '<p class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-2">Recent Chats</p>';
                     conversations.forEach(conv => {
                         html += `
-                            <div class="group flex justify-between items-center p-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors cursor-pointer" onclick="loadConversation(${conv.id})">
-                                <div class="truncate flex-1" title="${conv.title}">
-                                    <i class="fa-regular fa-message mr-2"></i> ${conv.title}
+                            <div class="group flex justify-between items-center p-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors cursor-pointer" onclick="loadConversation(${conv.id})">
+                                <div class="truncate flex-1 pr-2" title="${escapeHtml(conv.title)}">
+                                    <i class="fa-regular fa-message mr-2 text-gray-400"></i> ${escapeHtml(conv.title)}
                                 </div>
-                                <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity px-1">
-                                    <button onclick="event.stopPropagation(); openRenameModal(${conv.id}, '${conv.title.replace(/'/g, "\\'")}')" class="text-gray-400 hover:text-blue-500 px-1 hover:scale-110 active:scale-90 transition-transform" title="Rename Chat">
-                                        <i class="fa-solid fa-pen"></i>
+                                <div class="flex gap-1.5 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
+                                    <button type="button" onclick="event.stopPropagation(); openRenameModal(${conv.id})" class="text-gray-400 hover:text-blue-500 p-1 active:scale-90 transition-transform" title="Rename Chat">
+                                        <i class="fa-solid fa-pen text-xs"></i>
                                     </button>
-                                    <button onclick="event.stopPropagation(); openDeleteModal(${conv.id})" class="text-gray-400 hover:text-red-500 px-1 hover:scale-110 active:scale-90 transition-transform" title="Delete Chat">
-                                        <i class="fa-solid fa-trash"></i>
+                                    <button type="button" onclick="event.stopPropagation(); openDeleteModal(${conv.id})" class="text-gray-400 hover:text-red-500 p-1 active:scale-90 transition-transform" title="Delete Chat">
+                                        <i class="fa-solid fa-trash text-xs"></i>
                                     </button>
                                 </div>
                             </div>
@@ -603,7 +1477,7 @@
         }
 
         async function loadConversation(id) {
-            const token = localStorage.getItem("token");
+            const token = sessionStorage.getItem("token");
             if (!token) return;
             
             currentConversationId = id;
@@ -621,6 +1495,7 @@
 
             try {
                 const response = await fetch(`${API_URL}/chat/history/${id}`, {
+                    cache: "no-store",
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (response.ok) {
@@ -628,6 +1503,7 @@
                     messages.forEach(msg => {
                         appendMessage(msg.content, msg.sender === 'user' ? 'user' : 'ai', false, false);
                     });
+                    chatBox.scrollTop = chatBox.scrollHeight;
                 }
             } catch (err) {
                 console.error("Failed to load conversation");
@@ -648,7 +1524,7 @@
         async function executeDelete() {
             if (!chatIdToDelete) return;
             
-            const token = localStorage.getItem("token");
+            const token = sessionStorage.getItem("token");
             try {
                 const response = await fetch(`${API_URL}/chat/history/${chatIdToDelete}`, {
                     method: 'DELETE',
@@ -671,9 +1547,10 @@
         }
 
         // ---------------- CUSTOM RENAME MODAL LOGIC ----------------
-        function openRenameModal(id, currentTitle) {
+        function openRenameModal(id) {
+            const conv = cachedConversations.find(c => c.id === id);
             chatIdToRename = id;
-            document.getElementById('rename-input').value = currentTitle;
+            document.getElementById('rename-input').value = conv ? conv.title : '';
             document.getElementById('rename-modal').classList.remove('hidden');
             document.getElementById('rename-input').focus();
         }
@@ -687,7 +1564,7 @@
             const newTitle = document.getElementById('rename-input').value.trim();
             if (!newTitle || !chatIdToRename) return;
 
-            const token = localStorage.getItem("token");
+            const token = sessionStorage.getItem("token");
             try {
                 const response = await fetch(`${API_URL}/chat/history/${chatIdToRename}`, {
                     method: 'PUT',
@@ -717,17 +1594,17 @@
             if (!message) return;
             
             input.value = "";
-            input.style.height = 'auto'; 
+            input.style.height = '44px'; 
 
             await processMessage(message);
         }
 
         async function processMessage(message) {
-            const token = localStorage.getItem("token");
+            const token = sessionStorage.getItem("token");
             if (!token) return logout();
 
             appendMessage(message, "user");
-            const loadingId = appendMessage("Thinking...", "ai", true, false);
+            const loadingId = appendMessage("Thinking...", "ai", true, true);
 
             try {
                 const response = await fetch(`${API_URL}/chat/ask`, {
@@ -759,7 +1636,7 @@
             }
         }
 
-        // ---------------- UI Helpers ----------------
+        // ---------------- UI Helpers (Mobile Touch-Friendly) ----------------
         function appendMessage(text, sender, isLoading = false, animate = true) {
             const chatBox = document.getElementById("chat-box");
             const messageDiv = document.createElement("div");
@@ -767,37 +1644,33 @@
             messageDiv.id = id;
             
             if (sender === "user") {
-                messageDiv.className = "flex items-start justify-end group relative mb-2 animate-fade-in-up";
+                messageDiv.className = "flex flex-col items-end group mb-2 animate-fade-in-up";
                 messageDiv.innerHTML = `
-                    <div class="relative max-w-[80%]">
-                        <div class="bg-blue-600 text-white rounded-lg p-3 shadow-sm">
-                            <p class="text-sm message-content whitespace-pre-wrap">${text}</p>
-                        </div>
-                        ${!isLoading ? `
-                        <div class="absolute -left-16 top-1/2 transform -translate-y-1/2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity px-2">
-                            <button onclick="editMessage('${id}')" class="text-gray-400 hover:text-blue-500 hover:scale-110 active:scale-90 transition-transform" title="Edit Prompt">
-                                <i class="fa-solid fa-pen"></i>
-                            </button>
-                            <button onclick="copyText('${id}', this)" class="text-gray-400 hover:text-blue-500 hover:scale-110 active:scale-90 transition-transform" title="Copy Prompt">
-                                <i class="fa-solid fa-copy"></i>
-                            </button>
-                        </div>` : ''}
+                    <div class="max-w-[88%] sm:max-w-[78%] bg-blue-600 text-white rounded-2xl rounded-br-sm px-3.5 py-2.5 shadow-sm">
+                        <p class="text-sm message-content whitespace-pre-wrap">${escapeHtml(text)}</p>
                     </div>
+                    ${!isLoading ? `
+                    <div class="flex gap-3 mt-1 px-1 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                        <button type="button" onclick="editMessage('${id}')" class="text-xs text-gray-400 hover:text-blue-500 active:scale-95 transition-transform flex items-center gap-1" title="Edit Prompt">
+                            <i class="fa-solid fa-pen"></i> <span>Edit</span>
+                        </button>
+                        <button type="button" onclick="copyText('${id}', this)" class="text-xs text-gray-400 hover:text-blue-500 active:scale-95 transition-transform flex items-center gap-1" title="Copy Prompt">
+                            <i class="fa-solid fa-copy"></i> <span>Copy</span>
+                        </button>
+                    </div>` : ''}
                 `;
             } else {
-                messageDiv.className = "flex items-start group relative mb-2 animate-fade-in-up";
+                messageDiv.className = "flex items-start group mb-2 animate-fade-in-up";
                 messageDiv.innerHTML = `
-                    <div class="relative max-w-[80%] w-full">
-                        <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg p-3 shadow-sm transition-colors duration-300">
-                            <div class="text-sm text-gray-800 dark:text-gray-200 message-content">${isLoading ? '<i class="fa-solid fa-spinner fa-spin"></i> ' + text : marked.parse(text)}</div>
-                            <p class="text-xs text-gray-400 mt-1">AI Assistant</p>
+                    <div class="max-w-[92%] sm:max-w-[82%] w-full bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl rounded-bl-sm px-3.5 py-3 shadow-sm transition-colors duration-300">
+                        <div class="text-sm text-gray-800 dark:text-gray-200 message-content overflow-x-auto">${isLoading ? '<i class="fa-solid fa-spinner fa-spin mr-1.5 text-blue-500"></i>' + escapeHtml(text) : marked.parse(text)}</div>
+                        <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-gray-100 dark:border-gray-700/60">
+                            <p class="text-[11px] text-gray-400">AI Assistant</p>
+                            ${!isLoading ? `
+                            <button type="button" onclick="copyText('${id}', this)" class="text-xs text-gray-400 hover:text-blue-500 active:scale-95 transition-transform flex items-center gap-1 px-1.5 py-0.5 rounded" title="Copy Response">
+                                <i class="fa-solid fa-copy"></i> <span>Copy</span>
+                            </button>` : ''}
                         </div>
-                        ${!isLoading ? `
-                        <div class="absolute -right-16 top-1/2 transform -translate-y-1/2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity px-2">
-                            <button onclick="copyText('${id}', this)" class="text-gray-400 hover:text-blue-500 hover:scale-110 active:scale-90 transition-transform" title="Copy Response">
-                                <i class="fa-solid fa-copy"></i>
-                            </button>
-                        </div>` : ''}
                     </div>
                 `;
             }
@@ -812,7 +1685,7 @@
             const text = msgDiv.querySelector('.message-content').innerText;
             const inputField = document.getElementById("chat-input");
             inputField.value = text;
-            autoResizeTextarea(inputField); // Resize on edit
+            autoResizeTextarea(inputField);
             msgDiv.remove(); 
             inputField.focus();
         }
@@ -823,14 +1696,16 @@
             
             navigator.clipboard.writeText(text).then(() => {
                 const icon = btnElement.querySelector('i');
+                const label = btnElement.querySelector('span');
                 const originalClass = icon.className;
                 
-                icon.className = 'fa-solid fa-check text-green-500 scale-110 transition-transform';
+                icon.className = 'fa-solid fa-check text-green-500';
+                if (label) label.textContent = 'Copied';
                 
                 setTimeout(() => {
                     icon.className = originalClass;
+                    if (label) label.textContent = 'Copy';
                 }, 2000);
-
             }).catch(err => {
                 console.error("Failed to copy: ", err);
             });
@@ -840,13 +1715,13 @@
             currentConversationId = null;
             const chatBox = document.getElementById("chat-box");
             
-            const role = localStorage.getItem("user_role");
+            const role = sessionStorage.getItem("user_role");
             const greeting = getGreetingMessage(role);
 
             chatBox.innerHTML = `
                 <div class="flex items-start animate-fade-in-up">
-                    <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg p-3 max-w-[80%] shadow-sm transition-colors duration-300">
-                        <p class="text-sm text-gray-800 dark:text-gray-200">${greeting}</p>
+                    <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-xl p-3 max-w-[90%] sm:max-w-[80%] shadow-sm transition-colors duration-300">
+                        <p class="text-sm text-gray-800 dark:text-gray-200">${escapeHtml(greeting)}</p>
                         <p class="text-xs text-gray-400 mt-1">AI Assistant</p>
                     </div>
                 </div>
@@ -867,10 +1742,10 @@
             const file = event.target.files[0];
             if (!file) return;
 
-            const token = localStorage.getItem("token");
+            const token = sessionStorage.getItem("token");
             if (!token) return logout();
 
-            const loadingId = appendMessage("Extracting text from prescription image...", "ai", true, false);
+            const loadingId = appendMessage("Extracting text from prescription image...", "ai", true, true);
 
             const formData = new FormData();
             formData.append("file", file);
@@ -898,49 +1773,47 @@
             event.target.value = ''; 
         }
 
-        // Naya Function: Professional Prescription Card (Editable) render karne ke liye
         function renderPrescriptionCard(data) {
             const chatBox = document.getElementById("chat-box");
             const messageDiv = document.createElement("div");
             messageDiv.className = "flex items-start mb-4 animate-fade-in-up w-full";
             
-            // Card ko wrapper class dein taake query kar sakein
             messageDiv.innerHTML = `
-                <div class="prescription-card w-full max-w-[95%] bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                <div class="prescription-card w-full max-w-[98%] sm:max-w-[95%] bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
                     
                     <!-- Header -->
-                    <div class="bg-blue-50 dark:bg-gray-800 p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
-                        <div class="flex items-center gap-2 text-blue-700 dark:text-blue-400 font-bold">
-                            <div class="bg-blue-100 dark:bg-blue-900 p-2 rounded-lg">
-                                <i class="fa-solid fa-file-prescription text-lg"></i>
+                    <div class="bg-blue-50 dark:bg-gray-800 p-3 sm:p-4 border-b border-gray-200 dark:border-gray-700 flex flex-wrap justify-between items-center gap-2">
+                        <div class="flex items-center gap-2 text-blue-700 dark:text-blue-400 font-bold text-sm sm:text-base">
+                            <div class="bg-blue-100 dark:bg-blue-900 p-2 rounded-lg shrink-0">
+                                <i class="fa-solid fa-file-prescription text-base sm:text-lg"></i>
                             </div>
-                            <span>Prescription Extracted Successfully</span>
+                            <span>Prescription Extracted</span>
                         </div>
-                        <span class="text-xs font-semibold text-gray-500 bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">ID: #${data.prescription_id}</span>
+                        <span class="text-xs font-semibold text-gray-500 bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">ID: #${escapeHtml(data.prescription_id)}</span>
                     </div>
 
                     <!-- Privacy Warning -->
-                    <div class="bg-amber-50 dark:bg-yellow-900/20 p-3 border-l-4 border-amber-400 dark:border-amber-600 flex items-start gap-3">
-                        <i class="fa-solid fa-shield-halved text-amber-500 mt-0.5 text-lg"></i>
+                    <div class="bg-amber-50 dark:bg-yellow-900/20 p-3 border-l-4 border-amber-400 dark:border-amber-600 flex items-start gap-2.5">
+                        <i class="fa-solid fa-shield-halved text-amber-500 mt-0.5 text-base shrink-0"></i>
                         <p class="text-xs text-amber-800 dark:text-amber-200 leading-relaxed font-medium">
-                            <strong>Action Required:</strong> Please remove any sensitive patient details (like Name, MRN) from the text box below before analyzing. ${data.privacy_warning.replace('⚠️ ', '')}
+                            <strong>Action Required:</strong> Remove sensitive patient details (Name, MRN) below before analyzing. ${escapeHtml((data.privacy_warning || '').replace('⚠️ ', ''))}
                         </p>
                     </div>
 
                     <!-- Editable Text Content -->
-                    <div class="p-5 bg-gray-50 dark:bg-gray-900/50">
-                        <div class="flex justify-between items-center mb-2">
-                            <h4 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                    <div class="p-3.5 sm:p-5 bg-gray-50 dark:bg-gray-900/50">
+                        <div class="flex flex-wrap justify-between items-center gap-1 mb-2">
+                            <h4 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
                                 <i class="fa-solid fa-pen-to-square"></i> Editable Extracted Text
                             </h4>
-                            <span class="text-[10px] text-gray-400 italic">You can fix OCR errors here</span>
+                            <span class="text-[11px] text-gray-400 italic">Fix OCR errors here</span>
                         </div>
-                        <textarea class="editable-prescription-text w-full bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 text-sm font-mono text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all resize-y min-h-[200px]" spellcheck="false">${data.extracted_text}</textarea>
+                        <textarea class="editable-prescription-text w-full bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-3 sm:p-4 text-sm font-mono text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all resize-y min-h-[180px]" spellcheck="false">${escapeHtml(data.extracted_text)}</textarea>
                     </div>
 
                     <!-- Action Button -->
-                    <div class="p-4 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700 flex justify-end">
-                        <button onclick="analyzePrescription(this)" class="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-5 py-2.5 rounded-lg text-sm font-bold transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2 shadow-md">
+                    <div class="p-3.5 sm:p-4 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700 flex justify-end">
+                        <button type="button" onclick="analyzePrescription(this)" class="w-full sm:w-auto justify-center bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-5 py-2.5 rounded-lg text-sm font-bold transition-all active:scale-[0.98] flex items-center gap-2 shadow-md">
                             <i class="fa-solid fa-wand-magic-sparkles"></i> Analyze Corrected Prescription
                         </button>
                     </div>
@@ -951,13 +1824,9 @@
             chatBox.scrollTop = chatBox.scrollHeight;
         }
 
-        // Naya Function: Analyze button click hone par (Reads from textarea)
-        async function analyzePrescription(btnElement) { // async add kiya gaya
-            // Card ke andar wala textarea dhoondein
+        async function analyzePrescription(btnElement) {
             const card = btnElement.closest('.prescription-card');
             const textarea = card.querySelector('.editable-prescription-text');
-            
-            // Textarea se updated text lein
             const extractedText = textarea.value.trim();
 
             if (!extractedText) {
@@ -966,19 +1835,14 @@
             }
 
             const prompt = `Please analyze this medical prescription in detail. Provide a clinical review including medication safety, potential drug interactions, and recommendations:\n\n${extractedText}`;
-            
-            // Button ki original state save karein
             const originalHTML = btnElement.innerHTML;
             
-            // Button ko disable karein taake double click na ho
             btnElement.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...';
             btnElement.disabled = true;
             btnElement.classList.add('opacity-75', 'cursor-not-allowed');
 
-            // Direct AI ko bhej dein aur wait karein
             await processMessage(prompt);
 
-            // Response aane ke baad button wapas normal karein
             btnElement.innerHTML = originalHTML;
             btnElement.disabled = false;
             btnElement.classList.remove('opacity-75', 'cursor-not-allowed');
