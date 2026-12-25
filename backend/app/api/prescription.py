@@ -26,11 +26,11 @@ OCR_PROMPT = (
 )
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB limit for cloud memory/timeout safety
-DEFAULT_GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
+DEFAULT_GROQ_VISION_MODEL = ""  # Optional: only runs if GROQ_VISION_MODEL is explicitly set
 DEFAULT_GEMINI_VISION_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.0-flash-001",
-    "gemini-2.0-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-flash-lite-latest",
 ]
 
 _gemini_client: Optional[genai.Client] = None
@@ -105,62 +105,67 @@ async def upload_prescription(
                 detail="Image is too large (max 10 MB). Please upload a smaller or cropped image.",
             )
 
-        # 3. Run OCR (Groq -> Gemini Fallback) with strict per-call timeouts
+        # 3. Run OCR (Optional Groq -> Gemini Fallback) with strict per-call timeouts
         extracted_text = ""
         provider_used = None
         errors = []
 
-        # ATTEMPT 1: GROQ VISION
-        groq_client = _get_groq_client()
-        if groq_client:
-            groq_model = os.getenv("GROQ_VISION_MODEL", DEFAULT_GROQ_VISION_MODEL).strip()
-            try:
-                print(f"INFO: Trying Groq Vision ({groq_model}) for OCR...")
-                base64_image = base64.b64encode(image_bytes).decode("utf-8")
+        # ATTEMPT 1: GROQ VISION (Optional — skipped unless GROQ_VISION_MODEL is explicitly set)
+        groq_model = os.getenv("GROQ_VISION_MODEL", DEFAULT_GROQ_VISION_MODEL).strip()
+        if groq_model:
+            groq_client = _get_groq_client()
+            if groq_client:
+                try:
+                    print(f"INFO: Trying Groq Vision ({groq_model}) for OCR...")
+                    base64_image = base64.b64encode(image_bytes).decode("utf-8")
 
-                response = await groq_client.chat.completions.create(
-                    model=groq_model,
-                    messages=[
-                        {
-                            "role": "user",
-                            "content": [
-                                {"type": "text", "text": OCR_PROMPT},
-                                {
-                                    "type": "image_url",
-                                    "image_url": {
-                                        "url": f"data:{mime_type};base64,{base64_image}"
+                    response = await groq_client.chat.completions.create(
+                        model=groq_model,
+                        messages=[
+                            {
+                                "role": "user",
+                                "content": [
+                                    {"type": "text", "text": OCR_PROMPT},
+                                    {
+                                        "type": "image_url",
+                                        "image_url": {
+                                            "url": f"data:{mime_type};base64,{base64_image}"
+                                        },
                                     },
-                                },
-                            ],
-                        }
-                    ],
-                    temperature=0.1,
-                    timeout=15.0,
-                )
+                                ],
+                            }
+                        ],
+                        temperature=0.1,
+                        timeout=15.0,
+                    )
 
-                raw_content = response.choices[0].message.content if response.choices else None
-                if isinstance(raw_content, str) and raw_content.strip():
-                    extracted_text = raw_content.strip()
-                    provider_used = f"groq:{groq_model}"
-                    print(f"SUCCESS: OCR successful using Groq Vision ({groq_model}).")
-                else:
-                    errors.append(f"Groq ({groq_model}): Empty response")
-            except Exception as e:
-                print(f"WARNING: Groq Vision failed: {e}")
-                errors.append(f"Groq ({groq_model}): {_short_error(e)}")
+                    raw_content = response.choices[0].message.content if response.choices else None
+                    if isinstance(raw_content, str) and raw_content.strip():
+                        extracted_text = raw_content.strip()
+                        provider_used = f"groq:{groq_model}"
+                        print(f"SUCCESS: OCR successful using Groq Vision ({groq_model}).")
+                    else:
+                        errors.append(f"Groq ({groq_model}): Empty response")
+                except Exception as e:
+                    print(f"WARNING: Groq Vision failed: {e}")
+                    errors.append(f"Groq ({groq_model}): {_short_error(e)}")
+            else:
+                errors.append("Groq: GROQ_API_KEY is missing")
         else:
-            errors.append("Groq: GROQ_API_KEY is missing")
+            print("INFO: Skipping Groq Vision (GROQ_VISION_MODEL not configured).")
 
-        # ATTEMPT 2: GEMINI VISION (Fallback)
+        # ATTEMPT 2: GEMINI VISION (Active Defaults + Fallback)
         if not extracted_text:
             gemini_client = _get_gemini_client()
             if gemini_client:
                 env_gemini_model = os.getenv("GEMINI_VISION_MODEL", "").strip()
-                vision_models = (
-                    [env_gemini_model]
-                    if env_gemini_model
-                    else DEFAULT_GEMINI_VISION_MODELS
-                )
+                if env_gemini_model:
+                    vision_models = [env_gemini_model] + [
+                        m for m in DEFAULT_GEMINI_VISION_MODELS if m != env_gemini_model
+                    ]
+                else:
+                    vision_models = list(DEFAULT_GEMINI_VISION_MODELS)
+
                 image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
 
                 for model_name in vision_models:
