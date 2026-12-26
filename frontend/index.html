@@ -19,8 +19,14 @@
     <!-- Custom Animations & Markdown Styling -->
     <style>
         html, body {
-            overscroll-behavior-y: none;
+            overscroll-behavior: none;
             overflow-x: hidden;
+        }
+        #chat-screen, #chat-box, #sidebar, .message-content {
+            touch-action: pan-y;
+        }
+        .message-content table, .message-content pre {
+            touch-action: pan-x pan-y;
         }
 
         @keyframes fadeInUp {
@@ -348,8 +354,8 @@
         <!-- SIDEBAR BACKDROP (For Mobile) -->
         <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/50 z-40 hidden md:hidden transition-opacity duration-300"></div>
 
-        <!-- SIDEBAR (Left Side) -->
-        <div id="sidebar" class="fixed md:relative inset-y-0 left-0 z-50 h-full w-72 md:w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 flex flex-col transition-all duration-300 ease-in-out transform -translate-x-full md:translate-x-0 overflow-hidden shadow-2xl md:shadow-none">
+        <!-- SIDEBAR (Left Side - Half Screen on Phone, Collapsible on Desktop) -->
+        <div id="sidebar" class="fixed md:relative inset-y-0 left-0 z-50 h-full w-1/2 min-w-[200px] sm:w-72 md:w-64 md:min-w-0 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 flex flex-col transition-all duration-300 ease-in-out transform -translate-x-full md:translate-x-0 overflow-hidden shadow-2xl md:shadow-none">
             <div class="p-4 border-b border-gray-200 dark:border-gray-700 pt-[max(1rem,env(safe-area-inset-top))]">
                 <div class="flex items-center justify-between mb-3 md:hidden">
                     <span class="text-sm font-bold text-gray-700 dark:text-gray-200">Menu</span>
@@ -435,11 +441,30 @@
 
             <!-- Input Area -->
             <div class="px-3 py-2.5 sm:p-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] bg-white dark:bg-gray-800 border-t dark:border-gray-700 transition-colors duration-300 shrink-0">
+                <!-- Live Voice Typing Status Bar (hidden when idle) -->
+                <div id="voice-status-bar" class="hidden mb-2 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-900/25 border border-red-200 dark:border-red-800/60 flex items-center justify-between gap-2 text-xs text-red-700 dark:text-red-300">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="voice-status-dot" class="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0"></span>
+                        <span id="voice-status-text" class="truncate font-medium">Listening... speak now</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <select id="voice-lang-select" onchange="changeVoiceLanguage(this.value)" class="text-[11px] font-semibold bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-red-200 dark:border-gray-600 rounded px-1.5 py-0.5 focus:outline-none" title="Speech recognition language">
+                            <option value="en-US">EN-US</option>
+                            <option value="en-IN">EN-PK/IN</option>
+                            <option value="ur-PK">اردو</option>
+                        </select>
+                        <button type="button" id="voice-stop-btn" onclick="stopVoiceRecognition(false)" class="px-2 py-0.5 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold transition">Stop</button>
+                        <button type="button" id="voice-close-btn" onclick="hideVoiceStatus()" class="hidden text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 px-1" aria-label="Dismiss voice message">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+
                 <div class="flex gap-1.5 sm:gap-2 items-end">
                     <textarea id="chat-input" rows="1" onkeydown="handleEnter(event)" oninput="autoResizeTextarea(this)" class="flex-1 min-w-0 px-3 py-2.5 text-base sm:text-sm border dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white transition-shadow duration-200 resize-none overflow-y-auto leading-snug" style="min-height: 44px; max-height: 120px;" placeholder="Ask a clinical query..."></textarea>
                     
                     <button type="button" onclick="startVoiceRecognition()" id="mic-btn" class="h-[44px] w-[44px] shrink-0 flex items-center justify-center bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-500 transition-transform active:scale-95 duration-200" title="Voice Input">
-                        <i class="fa-solid fa-microphone"></i>
+                        <i id="mic-icon" class="fa-solid fa-microphone"></i>
                     </button>
 
                     <button type="button" onclick="sendMessage()" class="h-[44px] px-4 sm:px-5 shrink-0 flex items-center justify-center bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-transform active:scale-95 duration-200 shadow-md" title="Send">
@@ -1075,6 +1100,212 @@
             }
         }
 
+        // ---------------- Mobile Touch Swipe Gesture (Left <-> Right Sidebar) ----------------
+        (function setupSidebarSwipe() {
+            const MOBILE_BREAKPOINT = 768;
+            const DIRECTION_LOCK_PX = 8;
+            const OPEN_CLOSE_RATIO = 0.25;   // Drag 25% of drawer width to snap open/closed
+            const FLICK_MIN_PX = 25;         // Or a quick flick of 25px+
+            const FLICK_VELOCITY = 0.25;     // px/ms
+
+            let touchActive = false;
+            let isTracking = false;
+            let gestureLock = null;          // null | 'horizontal' | 'vertical'
+            let startX = 0;
+            let startY = 0;
+            let startTime = 0;
+            let wasOpenAtStart = false;
+            let drawerWidth = 220;
+            let lastDx = 0;
+
+            function getEls() {
+                return {
+                    chatScreen: document.getElementById('chat-screen'),
+                    chatBox: document.getElementById('chat-box'),
+                    sidebar: document.getElementById('sidebar'),
+                    backdrop: document.getElementById('sidebar-backdrop')
+                };
+            }
+
+            function getElementTarget(node) {
+                if (!node) return null;
+                return node.nodeType === 1 ? node : node.parentElement;
+            }
+
+            function isAnyModalOpen() {
+                const modalIds = ['delete-modal', 'rename-modal', 'case-assessment-modal'];
+                return modalIds.some(id => {
+                    const el = document.getElementById(id);
+                    return el && !el.classList.contains('hidden');
+                });
+            }
+
+            function canScrollHorizontallyInDirection(node, stopEl, chatBox, dx) {
+                let el = getElementTarget(node);
+                while (el && el !== stopEl && el !== document.body) {
+                    if (el !== chatBox) {
+                        const style = window.getComputedStyle(el);
+                        const isXScroll = style.overflowX === 'auto' || style.overflowX === 'scroll';
+                        if (isXScroll && el.scrollWidth > el.clientWidth + 4) {
+                            if (dx > 0 && el.scrollLeft > 2) return true;
+                            if (dx < 0 && (el.scrollLeft + el.clientWidth) < (el.scrollWidth - 2)) return true;
+                        }
+                    }
+                    el = el.parentElement;
+                }
+                return false;
+            }
+
+            function hasActiveTextSelection() {
+                const sel = window.getSelection ? window.getSelection() : null;
+                return sel && sel.toString().length > 0;
+            }
+
+            function clearInlineDragStyles(sidebar, backdrop) {
+                if (sidebar) {
+                    sidebar.style.transition = '';
+                    sidebar.style.transform = '';
+                    sidebar.style.willChange = '';
+                }
+                if (backdrop) {
+                    backdrop.style.transition = '';
+                    backdrop.style.opacity = '';
+                }
+            }
+
+            function setSidebarOpenState(open) {
+                const { sidebar, backdrop } = getEls();
+                if (!sidebar || !backdrop) return;
+                clearInlineDragStyles(sidebar, backdrop);
+                if (open) {
+                    sidebar.classList.remove('-translate-x-full');
+                    backdrop.classList.remove('hidden');
+                } else {
+                    sidebar.classList.add('-translate-x-full');
+                    backdrop.classList.add('hidden');
+                }
+            }
+
+            document.addEventListener('touchstart', function(e) {
+                if (window.innerWidth >= MOBILE_BREAKPOINT) return;
+                if (!e.touches || e.touches.length !== 1) {
+                    touchActive = false;
+                    return;
+                }
+
+                const { chatScreen, sidebar, backdrop } = getEls();
+                if (!chatScreen || !sidebar || !backdrop || chatScreen.classList.contains('hidden')) return;
+                if (isAnyModalOpen() || hasActiveTextSelection()) return;
+
+                const target = getElementTarget(e.target);
+                if (target && target.closest('input, textarea, select, option, [contenteditable="true"]')) return;
+
+                wasOpenAtStart = !sidebar.classList.contains('-translate-x-full');
+
+                const touch = e.touches[0];
+                startX = touch.clientX;
+                startY = touch.clientY;
+                startTime = Date.now();
+                lastDx = 0;
+                gestureLock = null;
+                isTracking = false;
+                touchActive = true;
+                drawerWidth = sidebar.getBoundingClientRect().width || Math.max(200, Math.round(window.innerWidth * 0.5));
+            }, { passive: true });
+
+            document.addEventListener('touchmove', function(e) {
+                if (!touchActive || !e.touches || e.touches.length !== 1) return;
+
+                const { chatScreen, chatBox, sidebar, backdrop } = getEls();
+                if (!chatScreen || !sidebar || !backdrop) return;
+
+                const touch = e.touches[0];
+                const dx = touch.clientX - startX;
+                const dy = touch.clientY - startY;
+                lastDx = dx;
+
+                if (!gestureLock) {
+                    if (Math.abs(dx) < DIRECTION_LOCK_PX && Math.abs(dy) < DIRECTION_LOCK_PX) {
+                        return;
+                    }
+                    // Allow slight natural thumb arc before locking to vertical scroll
+                    if (Math.abs(dy) > Math.abs(dx) * 1.4) {
+                        gestureLock = 'vertical';
+                        touchActive = false;
+                        return;
+                    }
+                    // Ignore left-swipe while closed and right-swipe while open
+                    if ((!wasOpenAtStart && dx <= 0) || (wasOpenAtStart && dx >= 0)) {
+                        touchActive = false;
+                        return;
+                    }
+                    // Respect horizontal scroll inside tables/code blocks only if they can still scroll that way
+                    if (!wasOpenAtStart && canScrollHorizontallyInDirection(e.target, chatScreen, chatBox, dx)) {
+                        touchActive = false;
+                        return;
+                    }
+                    gestureLock = 'horizontal';
+                    isTracking = true;
+                    sidebar.style.transition = 'none';
+                    sidebar.style.willChange = 'transform';
+                    backdrop.style.transition = 'none';
+                    backdrop.classList.remove('hidden');
+                }
+
+                if (gestureLock === 'horizontal') {
+                    if (e.cancelable) e.preventDefault();
+                    let offsetX;
+                    if (!wasOpenAtStart) {
+                        offsetX = Math.min(0, Math.max(-drawerWidth, -drawerWidth + dx));
+                    } else {
+                        offsetX = Math.min(0, Math.max(-drawerWidth, dx));
+                    }
+                    const progress = 1 - Math.abs(offsetX) / drawerWidth;
+                    sidebar.style.transform = `translateX(${offsetX}px)`;
+                    backdrop.style.opacity = String(Math.max(0, Math.min(1, progress)));
+                }
+            }, { passive: false });
+
+            function finishTouch() {
+                if (!touchActive && !isTracking) return;
+                const wasDragging = isTracking && gestureLock === 'horizontal';
+                const elapsed = Math.max(1, Date.now() - startTime);
+                const velocity = Math.abs(lastDx) / elapsed;
+
+                touchActive = false;
+                isTracking = false;
+                gestureLock = null;
+
+                if (!wasDragging) return;
+
+                const threshold = drawerWidth * OPEN_CLOSE_RATIO;
+                let shouldOpen = wasOpenAtStart;
+
+                if (!wasOpenAtStart) {
+                    shouldOpen = lastDx > threshold || (lastDx > FLICK_MIN_PX && velocity > FLICK_VELOCITY);
+                } else {
+                    shouldOpen = !(lastDx < -threshold || (lastDx < -FLICK_MIN_PX && velocity > FLICK_VELOCITY));
+                }
+
+                const { sidebar, backdrop } = getEls();
+                if (sidebar && backdrop) {
+                    sidebar.style.transition = '';
+                    void sidebar.offsetWidth;
+                    setSidebarOpenState(shouldOpen);
+                }
+            }
+
+            document.addEventListener('touchend', finishTouch, { passive: true });
+            document.addEventListener('touchcancel', finishTouch, { passive: true });
+
+            window.addEventListener('resize', function() {
+                if (window.innerWidth >= MOBILE_BREAKPOINT) {
+                    const { sidebar, backdrop } = getEls();
+                    clearInlineDragStyles(sidebar, backdrop);
+                }
+            });
+        })();
+
         function openCaseSolverModal() {
             if (window.innerWidth < 768) {
                 document.getElementById('sidebar').classList.add('-translate-x-full');
@@ -1097,42 +1328,277 @@
             }
         }
 
-        // ---------------- Speech Recognition (Voice) Setup ----------------
-        let recognition;
+        // ---------------- Live Speech Recognition (Voice-to-Text) Setup ----------------
+        const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const VOICE_ALLOWED_LANGS = ['en-US', 'en-IN', 'ur-PK'];
+        let recognition = null;
         let isListening = false;
-        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            recognition = new SpeechRecognition();
-            recognition.continuous = false;
-            recognition.interimResults = false;
-            recognition.lang = 'en-US'; 
+        let voiceStarting = false;
+        let voiceIgnoreResults = false;
+        let voiceRestartOnEnd = false;
+        let voiceBaseText = "";
+        let voiceFinalTranscript = "";
+        let voiceLastFinal = "";
+        let voiceErrorMessage = "";
+
+        let voiceLang = 'en-US';
+        try {
+            const savedVoiceLang = localStorage.getItem('voice_lang');
+            if (savedVoiceLang && VOICE_ALLOWED_LANGS.includes(savedVoiceLang)) {
+                voiceLang = savedVoiceLang;
+            }
+        } catch (e) {}
+
+        function syncVoiceLangDropdown() {
+            const sel = document.getElementById('voice-lang-select');
+            if (sel) sel.value = voiceLang;
+        }
+        syncVoiceLangDropdown();
+
+        function setMicButtonActive(active) {
+            const micBtn = document.getElementById('mic-btn');
+            const micIcon = document.getElementById('mic-icon');
+            if (!micBtn) return;
+
+            if (active) {
+                micBtn.classList.add('bg-red-500', 'text-white', 'animate-pulse', 'ring-2', 'ring-red-300', 'dark:ring-red-700');
+                micBtn.classList.remove('bg-gray-200', 'text-gray-700', 'dark:bg-gray-600', 'dark:text-gray-200', 'hover:bg-gray-300', 'dark:hover:bg-gray-500');
+                micBtn.title = "Stop Voice Input";
+                if (micIcon) micIcon.className = "fa-solid fa-stop";
+            } else {
+                micBtn.classList.remove('bg-red-500', 'text-white', 'animate-pulse', 'ring-2', 'ring-red-300', 'dark:ring-red-700');
+                micBtn.classList.add('bg-gray-200', 'text-gray-700', 'dark:bg-gray-600', 'dark:text-gray-200', 'hover:bg-gray-300', 'dark:hover:bg-gray-500');
+                micBtn.title = "Voice Input";
+                if (micIcon) micIcon.className = "fa-solid fa-microphone";
+            }
+        }
+
+        function showVoiceStatus(text, mode = 'listening') {
+            const bar = document.getElementById('voice-status-bar');
+            const dot = document.getElementById('voice-status-dot');
+            const label = document.getElementById('voice-status-text');
+            const langSel = document.getElementById('voice-lang-select');
+            const stopBtn = document.getElementById('voice-stop-btn');
+            const closeBtn = document.getElementById('voice-close-btn');
+            if (!bar || !dot || !label) return;
+
+            bar.classList.remove(
+                'hidden',
+                'bg-red-50', 'dark:bg-red-900/25', 'border-red-200', 'dark:border-red-800/60', 'text-red-700', 'dark:text-red-300',
+                'bg-amber-50', 'dark:bg-amber-900/25', 'border-amber-200', 'dark:border-amber-700/60', 'text-amber-800', 'dark:text-amber-200'
+            );
+            label.textContent = text;
+
+            if (mode === 'error') {
+                voiceErrorMessage = text;
+                bar.classList.add('bg-amber-50', 'dark:bg-amber-900/25', 'border-amber-200', 'dark:border-amber-700/60', 'text-amber-800', 'dark:text-amber-200');
+                dot.className = "w-2 h-2 rounded-full bg-amber-500 shrink-0";
+                if (langSel) langSel.classList.add('hidden');
+                if (stopBtn) stopBtn.classList.add('hidden');
+                if (closeBtn) closeBtn.classList.remove('hidden');
+            } else {
+                voiceErrorMessage = "";
+                bar.classList.add('bg-red-50', 'dark:bg-red-900/25', 'border-red-200', 'dark:border-red-800/60', 'text-red-700', 'dark:text-red-300');
+                dot.className = "w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0";
+                if (langSel) langSel.classList.remove('hidden');
+                if (stopBtn) stopBtn.classList.remove('hidden');
+                if (closeBtn) closeBtn.classList.add('hidden');
+            }
+        }
+
+        function hideVoiceStatus() {
+            voiceErrorMessage = "";
+            const bar = document.getElementById('voice-status-bar');
+            if (bar) bar.classList.add('hidden');
+        }
+
+        function changeVoiceLanguage(newLang) {
+            if (!VOICE_ALLOWED_LANGS.includes(newLang)) return;
+            voiceLang = newLang;
+            try { localStorage.setItem('voice_lang', newLang); } catch (e) {}
+            if (recognition) {
+                recognition.lang = voiceLang;
+                if (isListening || voiceStarting) {
+                    const inputField = document.getElementById('chat-input');
+                    voiceBaseText = inputField ? inputField.value.trim() : "";
+                    voiceFinalTranscript = "";
+                    voiceLastFinal = "";
+                    voiceRestartOnEnd = true;
+                    try { recognition.stop(); } catch (e) { voiceRestartOnEnd = false; }
+                }
+            }
+        }
+
+        function stopVoiceRecognition(discardPending = false) {
+            voiceRestartOnEnd = false;
+            if (discardPending) {
+                voiceIgnoreResults = true;
+                voiceBaseText = "";
+                voiceFinalTranscript = "";
+                voiceLastFinal = "";
+                hideVoiceStatus();
+            }
+            if (!recognition) {
+                voiceStarting = false;
+                isListening = false;
+                setMicButtonActive(false);
+                return;
+            }
+            if (isListening || voiceStarting) {
+                try {
+                    if (discardPending) recognition.abort();
+                    else recognition.stop();
+                } catch (e) {
+                    voiceStarting = false;
+                    isListening = false;
+                    setMicButtonActive(false);
+                    if (!voiceErrorMessage) hideVoiceStatus();
+                }
+            } else {
+                setMicButtonActive(false);
+                if (!voiceErrorMessage) hideVoiceStatus();
+            }
+        }
+
+        function initSpeechRecognition() {
+            if (!SpeechRecognitionAPI) return null;
+            if (recognition) return recognition;
+
+            recognition = new SpeechRecognitionAPI();
+            recognition.continuous = true;      // Keeps listening across short pauses
+            recognition.interimResults = true;  // Types words live as you speak
+            recognition.maxAlternatives = 1;
+            recognition.lang = voiceLang;
 
             recognition.onstart = function() {
+                voiceStarting = false;
                 isListening = true;
-                document.getElementById('mic-btn').classList.add('bg-red-500', 'text-white');
-                document.getElementById('mic-btn').classList.remove('bg-gray-200', 'text-gray-700', 'dark:bg-gray-600', 'dark:text-gray-200');
+                voiceErrorMessage = "";
+                voiceIgnoreResults = false;
+                const inputField = document.getElementById('chat-input');
+                voiceBaseText = inputField ? inputField.value.trim() : "";
+                voiceFinalTranscript = "";
+                voiceLastFinal = "";
+                setMicButtonActive(true);
+                syncVoiceLangDropdown();
+                showVoiceStatus("Listening... speak now", "listening");
             };
 
             recognition.onresult = function(event) {
-                const transcript = event.results[0][0].transcript;
+                if (voiceIgnoreResults) return;
                 const inputField = document.getElementById('chat-input');
-                inputField.value += transcript;
+                if (!inputField) return;
+
+                let interimSegment = "";
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const res = event.results[i];
+                    const transcript = (res && res[0] && res[0].transcript) ? res[0].transcript : "";
+                    if (!transcript) continue;
+
+                    if (res.isFinal) {
+                        const cleaned = transcript.trim();
+                        if (cleaned && cleaned !== voiceLastFinal) {
+                            // Guard against Android Chrome emitting cumulative final strings
+                            if (voiceFinalTranscript && cleaned.toLowerCase().startsWith(voiceFinalTranscript.toLowerCase())) {
+                                voiceFinalTranscript = cleaned;
+                            } else {
+                                voiceFinalTranscript = voiceFinalTranscript
+                                    ? `${voiceFinalTranscript} ${cleaned}`
+                                    : cleaned;
+                            }
+                            voiceLastFinal = cleaned;
+                        }
+                    } else {
+                        interimSegment += transcript;
+                    }
+                }
+
+                const parts = [];
+                if (voiceBaseText) parts.push(voiceBaseText);
+                if (voiceFinalTranscript) parts.push(voiceFinalTranscript);
+                if (interimSegment.trim()) parts.push(interimSegment.trim());
+
+                inputField.value = parts.join(" ");
                 autoResizeTextarea(inputField);
+                inputField.scrollTop = inputField.scrollHeight;
+            };
+
+            recognition.onerror = function(event) {
+                if (event.error === 'aborted' && voiceIgnoreResults) return;
+                const errorMap = {
+                    'not-allowed': 'Microphone permission blocked. Allow mic access in browser site settings.',
+                    'service-not-allowed': 'Speech service blocked by browser settings.',
+                    'audio-capture': 'No microphone detected. Check your microphone or headset.',
+                    'no-speech': 'No speech detected. Tap the mic and speak closer.',
+                    'network': 'Speech service network error. Check internet or VPN.',
+                    'language-not-supported': 'Selected language is not supported here. Try EN-US.'
+                };
+                if (event.error !== 'no-speech') {
+                    voiceRestartOnEnd = false;
+                }
+                if (event.error === 'aborted') return;
+                const msg = errorMap[event.error] || `Voice input error: ${event.error}`;
+                showVoiceStatus(msg, 'error');
             };
 
             recognition.onend = function() {
+                voiceStarting = false;
                 isListening = false;
-                document.getElementById('mic-btn').classList.remove('bg-red-500', 'text-white');
-                document.getElementById('mic-btn').classList.add('bg-gray-200', 'text-gray-700', 'dark:bg-gray-600', 'dark:text-gray-200');
+                setMicButtonActive(false);
+
+                if (voiceRestartOnEnd) {
+                    voiceRestartOnEnd = false;
+                    setTimeout(() => {
+                        try {
+                            voiceStarting = true;
+                            recognition.lang = voiceLang;
+                            showVoiceStatus("Listening... speak now", "listening");
+                            recognition.start();
+                        } catch (e) {
+                            voiceStarting = false;
+                            showVoiceStatus("Could not restart microphone. Tap mic again.", "error");
+                        }
+                    }, 120);
+                    return;
+                }
+
+                if (!voiceErrorMessage) {
+                    hideVoiceStatus();
+                }
             };
+
+            return recognition;
         }
 
         function startVoiceRecognition() {
-            if (recognition) {
-                if (isListening) recognition.stop();
-                else recognition.start();
-            } else {
-                alert("Voice recognition is not supported in this browser. Please use Chrome or Edge.");
+            if (!window.isSecureContext) {
+                showVoiceStatus("Voice typing requires HTTPS (or localhost). Open the secure site link.", "error");
+                return;
+            }
+            const rec = initSpeechRecognition();
+            if (!rec) {
+                showVoiceStatus("Live voice typing is not supported in this browser. Please use Chrome or Edge.", "error");
+                return;
+            }
+            if (isListening || voiceStarting) {
+                stopVoiceRecognition(false);
+                return;
+            }
+
+            try {
+                voiceErrorMessage = "";
+                voiceIgnoreResults = false;
+                voiceRestartOnEnd = false;
+                voiceStarting = true;
+                rec.lang = voiceLang;
+                syncVoiceLangDropdown();
+                showVoiceStatus("Starting microphone...", "listening");
+                rec.start();
+            } catch (err) {
+                voiceStarting = false;
+                isListening = false;
+                setMicButtonActive(false);
+                showVoiceStatus("Could not start microphone: " + (err && err.message ? err.message : "Unknown error"), "error");
             }
         }
 
@@ -1218,6 +1684,7 @@
 
         function logout() {
             stopAdminNotificationPolling();
+            stopVoiceRecognition(true);
             unreadNewUsers = [];
             seenAlertIds.clear();
             updateNotificationUI();
@@ -1886,7 +2353,8 @@
             const input = document.getElementById("chat-input");
             const message = input.value.trim();
             if (!message) return;
-            
+
+            stopVoiceRecognition(true);
             input.value = "";
             input.style.height = '44px'; 
 
@@ -2067,6 +2535,7 @@
         }
 
         function startNewChat() {
+            stopVoiceRecognition(true);
             currentConversationId = null;
             const chatBox = document.getElementById("chat-box");
             
