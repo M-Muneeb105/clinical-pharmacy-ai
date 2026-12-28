@@ -3,6 +3,10 @@ from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from backend.app.db.session import engine
+from backend.app.db.base import Base
+import backend.app.models.workflow  # noqa: F401 - register workflow tables
+
 from backend.app.api.auth import router as auth_router
 from backend.app.api.admin import router as admin_router
 from backend.app.api.dependencies import require_role
@@ -10,6 +14,9 @@ from backend.app.api.medicine import router as medicine_router
 from backend.app.api.prescription import router as prescription_router
 from backend.app.api.chat import router as chat_router
 from backend.app.api.workflow import router as workflow_router
+
+# Automatically create missing database tables on startup
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="Healthcare AI Chatbot API",
