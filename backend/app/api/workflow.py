@@ -14,8 +14,7 @@ from backend.app.models.workflow import (
     PrescriptionReview,
     UserNotification,
 )
-# Apne project ka existing get_current_user dependency import karein:
-from backend.app.core.security import get_current_user
+from backend.app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/workflow", tags=["Closed-Loop Workflow"])
 
