@@ -9,6 +9,7 @@ from backend.app.api.dependencies import require_role
 from backend.app.api.medicine import router as medicine_router
 from backend.app.api.prescription import router as prescription_router
 from backend.app.api.chat import router as chat_router
+from backend.app.api.workflow import router as workflow_router
 
 app = FastAPI(
     title="Healthcare AI Chatbot API",
@@ -31,6 +32,7 @@ app.include_router(admin_router)
 app.include_router(medicine_router)
 app.include_router(prescription_router)
 app.include_router(chat_router)
+app.include_router(workflow_router)
 
 # Locate frontend/index.html
 BASE_DIR = Path(__file__).resolve().parents[2]

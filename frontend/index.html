@@ -147,7 +147,7 @@
 </head>
 <body class="bg-gray-100 dark:bg-gray-900 h-[100dvh] w-full flex items-center justify-center font-sans overflow-hidden transition-colors duration-300">
 
-    <!-- GLOBAL FLOATING TOAST CONTAINER (New User Live Alerts) -->
+    <!-- GLOBAL FLOATING TOAST CONTAINER (New User & Workflow Live Alerts) -->
     <div id="floating-toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none"></div>
 
     <!-- ================= AUTH SCREEN (LOGIN + SIGNUP) ================= -->
@@ -244,7 +244,7 @@
                         <span id="admin-notif-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow animate-pulse">0</span>
                     </button>
 
-                    <!-- Dropdown Menu (Responsive: pinned inside viewport on phones, anchored right on desktop) -->
+                    <!-- Dropdown Menu -->
                     <div id="admin-notif-dropdown" class="hidden fixed left-3 right-3 top-20 z-[80] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl overflow-hidden text-gray-800 dark:text-gray-200">
                         <div class="px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700/70 border-b border-gray-200 dark:border-gray-600 flex items-center justify-between gap-2">
                             <span class="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">New User Alerts</span>
@@ -264,6 +264,11 @@
                 <button type="button" id="admin-refresh-btn" onclick="loadAdminDashboard(false, true)" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 disabled:opacity-60 text-white px-2.5 py-1.5 sm:px-3 rounded-lg transition flex items-center gap-1.5" title="Refresh Users & Stats">
                     <i id="admin-refresh-icon" class="fa-solid fa-rotate-right"></i>
                     <span class="hidden sm:inline">Refresh</span>
+                </button>
+
+                <button type="button" onclick="openWorkflowScreen()" class="text-xs sm:text-sm bg-emerald-500 hover:bg-emerald-600 text-white font-semibold px-2.5 py-1.5 sm:px-3 rounded-lg transition flex items-center gap-1.5 shadow-sm" title="Open Workflow Board">
+                    <i class="fa-solid fa-clipboard-check"></i>
+                    <span class="hidden sm:inline">Workflow</span>
                 </button>
 
                 <button type="button" onclick="switchAdminView('chat')" class="text-xs sm:text-sm bg-white text-indigo-700 hover:bg-indigo-50 font-semibold px-2.5 py-1.5 sm:px-3 rounded-lg transition flex items-center gap-1.5 shadow-sm" title="Switch to Clinical AI Chat">
@@ -348,6 +353,94 @@
         </div>
     </div>
 
+    <!-- ================= CLOSED-LOOP WORKFLOW SCREEN ================= -->
+    <div id="workflow-screen" class="hidden w-full max-w-6xl h-[100dvh] md:h-[95dvh] bg-white dark:bg-gray-800 md:rounded-2xl shadow-xl flex flex-col overflow-hidden transition-colors duration-300 border border-gray-200 dark:border-gray-700">
+        
+        <!-- Top Bar -->
+        <div class="bg-emerald-600 dark:bg-emerald-900 text-white px-4 py-3.5 sm:px-6 pt-[max(0.85rem,env(safe-area-inset-top))] flex flex-wrap justify-between items-center gap-2 shadow-md shrink-0 relative z-20">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <i class="fa-solid fa-clipboard-check text-xl shrink-0"></i>
+                <div class="min-w-0">
+                    <h2 class="text-base sm:text-xl font-bold truncate">Closed-Loop Workflow</h2>
+                    <p id="wf-role-subtitle" class="text-[11px] sm:text-xs text-emerald-100 truncate">Doctor → Pharmacist → Nurse</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- Workflow Notification Bell -->
+                <div id="wf-notif-wrapper" class="relative">
+                    <button type="button" onclick="toggleWfNotifDropdown(event)" class="relative text-white bg-white/15 hover:bg-white/25 transition p-2 rounded-lg" title="Workflow Notifications">
+                        <i class="fa-solid fa-bell text-base"></i>
+                        <span id="wf-notif-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow">0</span>
+                    </button>
+
+                    <div id="wf-notif-dropdown" class="hidden fixed left-3 right-3 top-20 z-[90] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl overflow-hidden text-gray-800 dark:text-gray-200">
+                        <div class="px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700/70 border-b border-gray-200 dark:border-gray-600 flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">Alerts</span>
+                            <button type="button" onclick="markAllWfNotifsRead()" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Mark all read</button>
+                        </div>
+                        <div id="wf-notif-list" class="max-h-72 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
+                            <p class="p-4 text-xs text-center text-gray-400">No notifications yet.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" onclick="loadWorkflowData(true)" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-right"></i> <span class="hidden sm:inline">Refresh</span>
+                </button>
+                <button type="button" onclick="closeWorkflowScreen()" class="text-xs sm:text-sm bg-white text-emerald-700 hover:bg-emerald-50 font-semibold px-3 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-comments"></i> <span>Back to Chat</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Tabs Bar -->
+        <div id="wf-tabs-bar" class="bg-gray-100 dark:bg-gray-800/80 border-b border-gray-200 dark:border-gray-700 px-3 sm:px-6 py-2 flex gap-2 overflow-x-auto shrink-0"></div>
+
+        <!-- Content Area -->
+        <div id="wf-content-area" class="flex-1 overflow-y-auto p-3 sm:p-6 bg-gray-50 dark:bg-gray-900 space-y-4">
+            <p class="text-center text-gray-400 text-sm py-8">Loading workflow...</p>
+        </div>
+    </div>
+
+    <!-- Pharmacist Return Modal -->
+    <div id="wf-return-modal" class="fixed inset-0 bg-black/60 flex items-center justify-center z-[95] hidden backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 w-full max-w-md shadow-2xl modal-enter">
+            <h3 class="text-lg font-bold text-red-600 dark:text-red-400 mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation"></i> Flag Error & Return to Doctor
+            </h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300">Flagged Medicine</label>
+                    <input type="text" id="wf-ret-med" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" placeholder="e.g. Inj. Ceftriaxone">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300">Error Category</label>
+                    <select id="wf-ret-cat" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+                        <option value="Renal Dose Error">Renal Dose Error</option>
+                        <option value="Drug Interaction">Drug Interaction</option>
+                        <option value="Allergy Risk">Allergy Risk</option>
+                        <option value="Wrong Frequency/Route">Wrong Frequency / Route</option>
+                        <option value="Duplicate Therapy">Duplicate Therapy</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300">Original Entry (optional)</label>
+                    <input type="text" id="wf-ret-orig" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" placeholder="e.g. 2g IV TDS">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300">Pharmacist Suggestion *</label>
+                    <textarea id="wf-ret-sugg" rows="3" required class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" placeholder="Explain the issue and recommended correction..."></textarea>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-4">
+                <button type="button" onclick="closeWfReturnModal()" class="px-4 py-2 rounded-lg text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200">Cancel</button>
+                <button type="button" onclick="submitWfReturn()" class="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white">Return to Doctor</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ================= MAIN CHAT APP CONTAINER (With Sidebar) ================= -->
     <div id="chat-screen" class="hidden w-full max-w-6xl h-[100dvh] md:h-[95dvh] bg-white dark:bg-gray-800 md:rounded-2xl shadow-xl flex overflow-hidden transition-colors duration-300 relative">
         
@@ -372,6 +465,12 @@
                 <!-- Case Solver Button -->
                 <button type="button" id="btn-case-solver" onclick="openCaseSolverModal()" class="w-full mt-2 bg-teal-600 hover:bg-teal-700 text-white py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200">
                     <i class="fa-solid fa-stethoscope"></i> Case Solver
+                </button>
+
+                <!-- Closed-Loop Workflow Board Button -->
+                <button type="button" id="btn-workflow-panel" onclick="openWorkflowScreen()" class="relative w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] active:scale-[0.98] duration-200 shadow-sm">
+                    <i class="fa-solid fa-clipboard-check"></i> Workflow Board
+                    <span id="sidebar-wf-notif-badge" class="hidden ml-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">0</span>
                 </button>
 
                 <!-- Back to Admin Panel Button (Visible ONLY for Admin Role) -->
@@ -992,7 +1091,9 @@
         function switchAdminView(targetView) {
             const adminScreen = document.getElementById('admin-screen');
             const chatScreen = document.getElementById('chat-screen');
+            const wfScreen = document.getElementById('workflow-screen');
 
+            if (wfScreen) wfScreen.classList.add('hidden');
             if (window.innerWidth < 768) {
                 document.getElementById('sidebar').classList.add('-translate-x-full');
                 document.getElementById('sidebar-backdrop').classList.add('hidden');
@@ -1039,6 +1140,7 @@
                         document.getElementById("chat-screen").classList.remove("hidden");
                         loadChatHistory();
                     }
+                    pollWfNotifications();
                     return data.role;
                 } else {
                     logout();
@@ -1104,13 +1206,13 @@
         (function setupSidebarSwipe() {
             const MOBILE_BREAKPOINT = 768;
             const DIRECTION_LOCK_PX = 8;
-            const OPEN_CLOSE_RATIO = 0.25;   // Drag 25% of drawer width to snap open/closed
-            const FLICK_MIN_PX = 25;         // Or a quick flick of 25px+
-            const FLICK_VELOCITY = 0.25;     // px/ms
+            const OPEN_CLOSE_RATIO = 0.25;
+            const FLICK_MIN_PX = 25;
+            const FLICK_VELOCITY = 0.25;
 
             let touchActive = false;
             let isTracking = false;
-            let gestureLock = null;          // null | 'horizontal' | 'vertical'
+            let gestureLock = null;
             let startX = 0;
             let startY = 0;
             let startTime = 0;
@@ -1133,7 +1235,7 @@
             }
 
             function isAnyModalOpen() {
-                const modalIds = ['delete-modal', 'rename-modal', 'case-assessment-modal'];
+                const modalIds = ['delete-modal', 'rename-modal', 'case-assessment-modal', 'wf-return-modal'];
                 return modalIds.some(id => {
                     const el = document.getElementById(id);
                     return el && !el.classList.contains('hidden');
@@ -1228,18 +1330,15 @@
                     if (Math.abs(dx) < DIRECTION_LOCK_PX && Math.abs(dy) < DIRECTION_LOCK_PX) {
                         return;
                     }
-                    // Allow slight natural thumb arc before locking to vertical scroll
                     if (Math.abs(dy) > Math.abs(dx) * 1.4) {
                         gestureLock = 'vertical';
                         touchActive = false;
                         return;
                     }
-                    // Ignore left-swipe while closed and right-swipe while open
                     if ((!wasOpenAtStart && dx <= 0) || (wasOpenAtStart && dx >= 0)) {
                         touchActive = false;
                         return;
                     }
-                    // Respect horizontal scroll inside tables/code blocks only if they can still scroll that way
                     if (!wasOpenAtStart && canScrollHorizontallyInDirection(e.target, chatScreen, chatBox, dx)) {
                         touchActive = false;
                         return;
@@ -1314,7 +1413,6 @@
             document.getElementById('case-assessment-modal').classList.remove('hidden');
         }
 
-        // ---------------- Toggle Custom Surgery Input ----------------
         function toggleOtherSurgeryInput() {
             const surgerySelect = document.getElementById('assess-surgery');
             const otherInput = document.getElementById('assess-surgery-other');
@@ -1465,8 +1563,8 @@
             if (recognition) return recognition;
 
             recognition = new SpeechRecognitionAPI();
-            recognition.continuous = true;      // Keeps listening across short pauses
-            recognition.interimResults = true;  // Types words live as you speak
+            recognition.continuous = true;
+            recognition.interimResults = true;
             recognition.maxAlternatives = 1;
             recognition.lang = voiceLang;
 
@@ -1498,7 +1596,6 @@
                     if (res.isFinal) {
                         const cleaned = transcript.trim();
                         if (cleaned && cleaned !== voiceLastFinal) {
-                            // Guard against Android Chrome emitting cumulative final strings
                             if (voiceFinalTranscript && cleaned.toLowerCase().startsWith(voiceFinalTranscript.toLowerCase())) {
                                 voiceFinalTranscript = cleaned;
                             } else {
@@ -1684,11 +1781,13 @@
 
         function logout() {
             stopAdminNotificationPolling();
+            if (wfPollTimer) { clearInterval(wfPollTimer); wfPollTimer = null; }
             stopVoiceRecognition(true);
             unreadNewUsers = [];
             seenAlertIds.clear();
             updateNotificationUI();
             document.getElementById("admin-notif-dropdown").classList.add("hidden");
+            document.getElementById("wf-notif-dropdown").classList.add("hidden");
 
             sessionStorage.removeItem("token");
             sessionStorage.removeItem("user_role");
@@ -1696,6 +1795,7 @@
             currentConversationId = null;
             document.getElementById("chat-screen").classList.add("hidden");
             document.getElementById("admin-screen").classList.add("hidden");
+            document.getElementById("workflow-screen").classList.add("hidden");
             document.getElementById("login-screen").classList.remove("hidden");
             document.getElementById("chat-box").innerHTML = ""; 
         }
@@ -1732,7 +1832,7 @@
             card.className = "pointer-events-auto bg-white dark:bg-gray-800 border-l-4 border-indigo-600 shadow-2xl rounded-xl p-3.5 flex items-start gap-3 animate-fade-in-up border border-gray-200 dark:border-gray-700";
             card.innerHTML = `
                 <div class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0">
-                    <i class="fa-solid fa-user-plus text-sm"></i>
+                    <i class="fa-solid fa-bell text-sm"></i>
                 </div>
                 <div class="flex-1 min-w-0">
                     <p class="text-xs font-bold text-gray-900 dark:text-white">${escapeHtml(title)}</p>
@@ -1842,6 +1942,11 @@
             if (wrapper && dropdown && !wrapper.contains(event.target)) {
                 dropdown.classList.add('hidden');
             }
+            const wfWrapper = document.getElementById('wf-notif-wrapper');
+            const wfDropdown = document.getElementById('wf-notif-dropdown');
+            if (wfWrapper && wfDropdown && !wfWrapper.contains(event.target)) {
+                wfDropdown.classList.add('hidden');
+            }
         });
 
         function updateNotificationUI() {
@@ -1926,7 +2031,6 @@
                 }
             }
 
-            // Show newest users at the top of the Admin table
             cachedAdminUsers = [...users].sort((a, b) => b.id - a.id);
             updateNotificationUI();
             filterAdminUsers();
@@ -1970,7 +2074,6 @@
                     handleIncomingUsers(users, false);
                 }
             } catch (err) {
-                // Silent fail during background poll
             } finally {
                 isPollingAdmin = false;
             }
@@ -2561,7 +2664,7 @@
             }
         }
 
-        // ================= UPDATED UPLOAD PRESCRIPTION (Professional UI + EDITABLE + Detailed Errors) =================
+        // ================= UPLOAD PRESCRIPTION =================
         async function uploadPrescription(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -2630,8 +2733,6 @@
             
             messageDiv.innerHTML = `
                 <div class="prescription-card w-full max-w-[98%] sm:max-w-[95%] bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                    
-                    <!-- Header -->
                     <div class="bg-blue-50 dark:bg-gray-800 p-3 sm:p-4 border-b border-gray-200 dark:border-gray-700 flex flex-wrap justify-between items-center gap-2">
                         <div class="flex items-center gap-2 text-blue-700 dark:text-blue-400 font-bold text-sm sm:text-base">
                             <div class="bg-blue-100 dark:bg-blue-900 p-2 rounded-lg shrink-0">
@@ -2642,7 +2743,6 @@
                         <span class="text-xs font-semibold text-gray-500 bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">ID: #${escapeHtml(data.prescription_id ?? 'N/A')}</span>
                     </div>
 
-                    <!-- Privacy Warning -->
                     <div class="bg-amber-50 dark:bg-yellow-900/20 p-3 border-l-4 border-amber-400 dark:border-amber-600 flex items-start gap-2.5">
                         <i class="fa-solid fa-shield-halved text-amber-500 mt-0.5 text-base shrink-0"></i>
                         <p class="text-xs text-amber-800 dark:text-amber-200 leading-relaxed font-medium">
@@ -2650,7 +2750,6 @@
                         </p>
                     </div>
 
-                    <!-- Editable Text Content -->
                     <div class="p-3.5 sm:p-5 bg-gray-50 dark:bg-gray-900/50">
                         ${emptyWarningHtml}
                         <div class="flex flex-wrap justify-between items-center gap-1 mb-2">
@@ -2662,7 +2761,6 @@
                         <textarea class="editable-prescription-text w-full bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-3 sm:p-4 text-sm font-mono text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all resize-y min-h-[180px]" spellcheck="false">${escapeHtml(data.extracted_text || '')}</textarea>
                     </div>
 
-                    <!-- Action Button -->
                     <div class="p-3.5 sm:p-4 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700 flex justify-end">
                         <button type="button" onclick="analyzePrescription(this)" class="w-full sm:w-auto justify-center bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-5 py-2.5 rounded-lg text-sm font-bold transition-all active:scale-[0.98] flex items-center gap-2 shadow-md">
                             <i class="fa-solid fa-wand-magic-sparkles"></i> Analyze Corrected Prescription
@@ -2698,7 +2796,6 @@
             btnElement.disabled = false;
             btnElement.classList.remove('opacity-75', 'cursor-not-allowed');
         }
-        // ================================================================================
 
         // ---------------- CLINICAL CASE ASSESSMENT LOGIC ----------------
         function submitAssessment(event) {
@@ -2727,6 +2824,497 @@
             document.getElementById('assess-surgery-other').classList.add('hidden');
 
             processMessage(queryText);
+        }
+
+        // ================= CLOSED-LOOP WORKFLOW SYSTEM =================
+        let wfPrescriptions = [];
+        let wfErrorHistory = [];
+        let wfNotifications = [];
+        let wfActiveTab = '';
+        let wfReturnRxId = null;
+        let wfResubmitRxId = null;
+        let wfPollTimer = null;
+
+        function getWfRole() {
+            return sessionStorage.getItem("user_role") || "";
+        }
+
+        function openWorkflowScreen() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            if (window.innerWidth < 768 && sidebar && backdrop) {
+                sidebar.classList.add('-translate-x-full');
+                backdrop.classList.add('hidden');
+            }
+            document.getElementById('chat-screen').classList.add('hidden');
+            document.getElementById('admin-screen').classList.add('hidden');
+            document.getElementById('workflow-screen').classList.remove('hidden');
+
+            const role = getWfRole();
+            const sub = document.getElementById('wf-role-subtitle');
+            if (sub) sub.textContent = `${role} Workspace • Doctor → Pharmacist → Nurse`;
+
+            const tabs = getWfTabsForRole(role);
+            if (!wfActiveTab || !tabs.some(t => t.id === wfActiveTab)) {
+                wfActiveTab = tabs[0].id;
+            }
+            renderWfTabs();
+            loadWorkflowData(false);
+            if (!wfPollTimer) {
+                wfPollTimer = setInterval(pollWfNotifications, 8000);
+            }
+        }
+
+        function closeWorkflowScreen() {
+            document.getElementById('workflow-screen').classList.add('hidden');
+            document.getElementById('wf-notif-dropdown').classList.add('hidden');
+            document.getElementById('chat-screen').classList.remove('hidden');
+        }
+
+        function getWfTabsForRole(role) {
+            if (role === 'Doctor' || role === 'Admin') {
+                return [
+                    { id: 'new_rx', label: 'New Rx' },
+                    { id: 'returned', label: 'Returned (Fix)' },
+                    { id: 'pending', label: 'Pending Review' },
+                    { id: 'completed', label: 'Completed' },
+                    { id: 'errors', label: 'Error History' }
+                ];
+            }
+            if (role === 'Pharmacist') {
+                return [
+                    { id: 'pending', label: 'Pending Review' },
+                    { id: 'nurse_pending', label: 'With Nurse' },
+                    { id: 'completed', label: 'Completed' },
+                    { id: 'errors', label: 'Error History' }
+                ];
+            }
+            if (role === 'Nurse') {
+                return [
+                    { id: 'nurse_pending', label: 'To Administer' },
+                    { id: 'completed', label: 'Completed' }
+                ];
+            }
+            return [
+                { id: 'all_cases', label: 'All Cases (Read-Only)' },
+                { id: 'errors', label: 'Error History' }
+            ];
+        }
+
+        function renderWfTabs() {
+            const bar = document.getElementById('wf-tabs-bar');
+            const tabs = getWfTabsForRole(getWfRole());
+            bar.innerHTML = tabs.map(t => {
+                const active = t.id === wfActiveTab;
+                return `<button type="button" onclick="selectWfTab('${t.id}')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition ${active ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-gray-600'}">${escapeHtml(t.label)}</button>`;
+            }).join('');
+        }
+
+        function selectWfTab(tabId) {
+            wfActiveTab = tabId;
+            wfResubmitRxId = null;
+            renderWfTabs();
+            renderWfContent();
+        }
+
+        async function loadWorkflowData(showToast = false) {
+            const token = sessionStorage.getItem("token");
+            if (!token) return;
+            try {
+                const [rxRes, errRes, notifRes] = await Promise.all([
+                    fetch(`${API_URL}/workflow/prescriptions`, { cache: "no-store", headers: { 'Authorization': `Bearer ${token}` } }),
+                    fetch(`${API_URL}/workflow/error-history`, { cache: "no-store", headers: { 'Authorization': `Bearer ${token}` } }),
+                    fetch(`${API_URL}/workflow/notifications`, { cache: "no-store", headers: { 'Authorization': `Bearer ${token}` } })
+                ]);
+                if (rxRes.ok) wfPrescriptions = await rxRes.json();
+                if (errRes.ok) wfErrorHistory = await errRes.json();
+                if (notifRes.ok) {
+                    const nd = await notifRes.json();
+                    wfNotifications = nd.notifications || [];
+                    updateWfNotifUI(nd.unread_count || 0);
+                }
+                renderWfContent();
+                if (showToast) showFloatingAlert("Workflow Refreshed", "Latest cases & alerts loaded.");
+            } catch (e) {
+                console.error("Workflow load error", e);
+            }
+        }
+
+        async function pollWfNotifications() {
+            const token = sessionStorage.getItem("token");
+            if (!token) return;
+            try {
+                const res = await fetch(`${API_URL}/workflow/notifications`, { cache: "no-store", headers: { 'Authorization': `Bearer ${token}` } });
+                if (res.ok) {
+                    const nd = await res.json();
+                    wfNotifications = nd.notifications || [];
+                    updateWfNotifUI(nd.unread_count || 0);
+                }
+            } catch (e) {}
+        }
+
+        function updateWfNotifUI(unreadCount) {
+            ['wf-notif-badge', 'sidebar-wf-notif-badge'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (unreadCount > 0) {
+                    el.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+                    el.classList.remove('hidden');
+                } else {
+                    el.classList.add('hidden');
+                }
+            });
+
+            const list = document.getElementById('wf-notif-list');
+            if (!list) return;
+            if (wfNotifications.length === 0) {
+                list.innerHTML = `<p class="p-4 text-xs text-center text-gray-400">No notifications yet.</p>`;
+                return;
+            }
+            list.innerHTML = wfNotifications.map(n => {
+                const isErr = n.notif_type === 'error';
+                const isOk = n.notif_type === 'success';
+                const colorCls = isErr
+                    ? 'border-l-4 border-red-500 bg-red-50/50 dark:bg-red-900/15'
+                    : (isOk ? 'border-l-4 border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/15' : 'border-l-4 border-blue-500');
+                const iconCls = isErr ? 'fa-triangle-exclamation text-red-500' : (isOk ? 'fa-circle-check text-emerald-500' : 'fa-bell text-blue-500');
+                return `
+                    <div onclick="markWfNotifRead(${n.id})" class="p-3 cursor-pointer hover:opacity-90 ${colorCls} ${n.is_read ? 'opacity-65' : ''}">
+                        <div class="flex items-start gap-2">
+                            <i class="fa-solid ${iconCls} mt-0.5 text-xs shrink-0"></i>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-bold text-gray-900 dark:text-white flex items-center justify-between gap-1">
+                                    <span class="truncate">${escapeHtml(n.title)}</span>
+                                    ${!n.is_read ? '<span class="w-2 h-2 rounded-full bg-red-500 shrink-0"></span>' : ''}
+                                </p>
+                                <p class="text-[11px] text-gray-600 dark:text-gray-300 mt-0.5">${escapeHtml(n.message)}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleWfNotifDropdown(e) {
+            e.stopPropagation();
+            document.getElementById('wf-notif-dropdown').classList.toggle('hidden');
+        }
+
+        async function markWfNotifRead(id) {
+            const token = sessionStorage.getItem("token");
+            await fetch(`${API_URL}/workflow/notifications/${id}/read`, { method: 'PUT', headers: { 'Authorization': `Bearer ${token}` } });
+            pollWfNotifications();
+        }
+
+        async function markAllWfNotifsRead() {
+            const token = sessionStorage.getItem("token");
+            await fetch(`${API_URL}/workflow/notifications/read-all`, { method: 'PUT', headers: { 'Authorization': `Bearer ${token}` } });
+            pollWfNotifications();
+        }
+
+        function renderWfContent() {
+            const area = document.getElementById('wf-content-area');
+            if (wfActiveTab === 'new_rx') {
+                area.innerHTML = renderNewRxForm();
+                return;
+            }
+            if (wfActiveTab === 'errors') {
+                area.innerHTML = renderWfErrorHistory();
+                return;
+            }
+
+            let list = wfPrescriptions;
+            if (wfActiveTab === 'pending') list = wfPrescriptions.filter(r => r.status === 'pending_pharmacist');
+            else if (wfActiveTab === 'returned') list = wfPrescriptions.filter(r => r.status === 'returned_to_doctor');
+            else if (wfActiveTab === 'nurse_pending') list = wfPrescriptions.filter(r => r.status === 'approved_for_nurse' || r.status === 'partially_administered');
+            else if (wfActiveTab === 'completed') list = wfPrescriptions.filter(r => r.status === 'completed');
+
+            if (list.length === 0) {
+                area.innerHTML = `<div class="bg-white dark:bg-gray-800 rounded-xl p-8 text-center text-sm text-gray-400 border dark:border-gray-700">No cases in this tab right now.</div>`;
+                return;
+            }
+            area.innerHTML = list.map(rx => renderWfCaseCard(rx)).join('');
+        }
+
+        function renderNewRxForm(existing = null) {
+            const isResubmit = !!existing;
+            const rows = existing ? existing.items : [{ medicine_name: '', dose: '', route: 'IV', frequency: 'BD', duration: '' }];
+            return `
+                <form onsubmit="submitWfPrescription(event, ${existing ? existing.id : 'null'})" class="bg-white dark:bg-gray-800 rounded-2xl p-4 sm:p-6 shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+                    <h3 class="text-base sm:text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2">
+                        <i class="fa-solid ${isResubmit ? 'fa-pen-to-square text-amber-500' : 'fa-file-medical text-emerald-600'}"></i>
+                        ${isResubmit ? `Fix & Resubmit ${escapeHtml(existing.case_id)} (v${existing.version + 1})` : 'Create New Prescription'}
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300">Case ID / Bed *</label>
+                            <input type="text" id="wf-case-id" required value="${existing ? escapeHtml(existing.case_id) : ''}" ${isResubmit ? 'readonly' : ''} class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" placeholder="e.g. PT-104 • Bed 12">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300">Diagnosis *</label>
+                            <input type="text" id="wf-diagnosis" required value="${existing ? escapeHtml(existing.diagnosis) : ''}" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" placeholder="e.g. Post-op sepsis / CKD">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300">Clinical Phase</label>
+                            <select id="wf-phase" class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+                                ${['Indoor', 'Pre-op', 'Intra-op', 'Post-op'].map(p => `<option value="${p}" ${existing && existing.clinical_phase === p ? 'selected' : ''}>${p}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">Medications</label>
+                            <button type="button" onclick="addWfMedRow()" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">+ Add Medicine</button>
+                        </div>
+                        <div id="wf-med-rows" class="space-y-2">
+                            ${rows.map(m => wfMedRowHtml(m)).join('')}
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300">${isResubmit ? 'Correction Note for Pharmacist *' : 'Clinical Notes (optional)'}</label>
+                        <textarea id="wf-notes" rows="2" ${isResubmit ? 'required' : ''} class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" placeholder="${isResubmit ? 'Describe what you corrected...' : 'Allergies, SCr/eGFR, or special notes...'}"></textarea>
+                    </div>
+
+                    <div class="flex justify-end gap-2">
+                        ${isResubmit ? `<button type="button" onclick="wfResubmitRxId=null;renderWfContent();" class="px-4 py-2 rounded-lg text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200">Cancel</button>` : ''}
+                        <button type="submit" class="px-5 py-2.5 rounded-lg text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
+                            <i class="fa-solid fa-paper-plane mr-1"></i> ${isResubmit ? 'Resubmit to Pharmacist' : 'Send to Pharmacist'}
+                        </button>
+                    </div>
+                </form>
+            `;
+        }
+
+        function wfMedRowHtml(m = {}) {
+            return `
+                <div class="wf-med-row grid grid-cols-2 sm:grid-cols-6 gap-2 items-center bg-gray-50 dark:bg-gray-900/50 p-2 rounded-lg border dark:border-gray-700">
+                    <input type="text" class="wf-m-name col-span-2 p-2 text-xs border dark:border-gray-600 rounded dark:bg-gray-700 dark:text-white" placeholder="Medicine name" value="${escapeHtml(m.medicine_name || '')}" required>
+                    <input type="text" class="wf-m-dose p-2 text-xs border dark:border-gray-600 rounded dark:bg-gray-700 dark:text-white" placeholder="Dose (1 g)" value="${escapeHtml(m.dose || '')}" required>
+                    <input type="text" class="wf-m-route p-2 text-xs border dark:border-gray-600 rounded dark:bg-gray-700 dark:text-white" placeholder="Route (IV/PO)" value="${escapeHtml(m.route || 'IV')}" required>
+                    <input type="text" class="wf-m-freq p-2 text-xs border dark:border-gray-600 rounded dark:bg-gray-700 dark:text-white" placeholder="Freq (BD/TDS)" value="${escapeHtml(m.frequency || 'BD')}" required>
+                    <button type="button" onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-xs font-semibold p-1">Remove</button>
+                </div>
+            `;
+        }
+
+        function addWfMedRow() {
+            const container = document.getElementById('wf-med-rows');
+            if (container) container.insertAdjacentHTML('beforeend', wfMedRowHtml());
+        }
+
+        async function submitWfPrescription(event, rxId) {
+            event.preventDefault();
+            const token = sessionStorage.getItem("token");
+            const items = Array.from(document.querySelectorAll('#wf-med-rows .wf-med-row')).map(row => ({
+                medicine_name: row.querySelector('.wf-m-name').value.trim(),
+                dose: row.querySelector('.wf-m-dose').value.trim(),
+                route: row.querySelector('.wf-m-route').value.trim(),
+                frequency: row.querySelector('.wf-m-freq').value.trim(),
+                duration: null
+            })).filter(i => i.medicine_name);
+
+            if (items.length === 0) return alert("Add at least one medicine.");
+
+            const isResubmit = !!rxId;
+            const url = isResubmit ? `${API_URL}/workflow/prescriptions/${rxId}/resubmit` : `${API_URL}/workflow/prescriptions`;
+            const body = isResubmit
+                ? {
+                    diagnosis: document.getElementById('wf-diagnosis').value.trim(),
+                    clinical_phase: document.getElementById('wf-phase').value,
+                    revision_note: document.getElementById('wf-notes').value.trim(),
+                    items
+                }
+                : {
+                    case_id: document.getElementById('wf-case-id').value.trim(),
+                    diagnosis: document.getElementById('wf-diagnosis').value.trim(),
+                    clinical_phase: document.getElementById('wf-phase').value,
+                    notes: document.getElementById('wf-notes').value.trim(),
+                    items
+                };
+
+            const res = await fetch(url, {
+                method: isResubmit ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json();
+            if (res.ok) {
+                if (data.past_error_warnings && data.past_error_warnings.length > 0) {
+                    const w = data.past_error_warnings[0];
+                    showFloatingAlert(`Past Error Warning: ${w.medicine}`, `${w.error_category} — ${w.suggestion}`);
+                } else {
+                    showFloatingAlert("Success", data.message);
+                }
+                wfResubmitRxId = null;
+                wfActiveTab = 'pending';
+                renderWfTabs();
+                loadWorkflowData(false);
+            } else {
+                alert(data.detail || "Failed to submit prescription.");
+            }
+        }
+
+        function renderWfCaseCard(rx) {
+            if (wfResubmitRxId === rx.id) return renderNewRxForm(rx);
+
+            const role = getWfRole();
+            const statusBadges = {
+                pending_pharmacist: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
+                returned_to_doctor: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+                approved_for_nurse: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                partially_administered: 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300',
+                completed: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+            };
+            const badgeCls = statusBadges[rx.status] || 'bg-gray-100 text-gray-700';
+
+            const medsHtml = rx.items.map(item => {
+                const canNurseTick = (role === 'Nurse' || role === 'Admin') && !item.is_administered && (rx.status === 'approved_for_nurse' || rx.status === 'partially_administered');
+                return `
+                    <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-gray-50 dark:bg-gray-900/50 border dark:border-gray-700">
+                        <div class="text-xs sm:text-sm">
+                            <span class="font-bold text-gray-900 dark:text-white">${escapeHtml(item.medicine_name)}</span>
+                            <span class="text-gray-600 dark:text-gray-300"> — ${escapeHtml(item.dose)} • ${escapeHtml(item.route)} • ${escapeHtml(item.frequency)}</span>
+                            ${item.is_administered ? `<div class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5"><i class="fa-solid fa-check"></i> Given ${item.administered_at ? escapeHtml(formatShortTime(item.administered_at)) : ''}</div>` : `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5"><i class="fa-regular fa-clock"></i> Pending administration</div>`}
+                        </div>
+                        ${canNurseTick ? `<button type="button" onclick="nurseMarkGiven(${item.id})" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"><i class="fa-solid fa-check mr-1"></i> Mark Given</button>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            const latestReview = rx.reviews && rx.reviews.length > 0 ? rx.reviews[0] : null;
+            const reviewHtml = latestReview ? `
+                <div class="p-2.5 rounded-lg text-xs ${latestReview.action === 'returned_with_error' ? 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200' : 'bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'}">
+                    <strong>${escapeHtml(latestReview.reviewer_role)} (${escapeHtml(latestReview.action)}):</strong>
+                    ${latestReview.error_category ? `[${escapeHtml(latestReview.error_category)}] ` : ''}${escapeHtml(latestReview.suggestion)}
+                </div>
+            ` : '';
+
+            let actionsHtml = '';
+            if ((role === 'Pharmacist' || role === 'Admin') && rx.status === 'pending_pharmacist') {
+                actionsHtml = `
+                    <div class="flex flex-wrap justify-end gap-2 pt-2 border-t dark:border-gray-700">
+                        <button type="button" onclick="openWfReturnModal(${rx.id})" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white"><i class="fa-solid fa-rotate-left mr-1"></i> Return with Suggestion</button>
+                        <button type="button" onclick="pharmacistApprove(${rx.id})" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"><i class="fa-solid fa-check mr-1"></i> Approve & Send to Nurse</button>
+                    </div>
+                `;
+            } else if ((role === 'Doctor' || role === 'Admin') && rx.status === 'returned_to_doctor') {
+                actionsHtml = `
+                    <div class="flex justify-end pt-2 border-t dark:border-gray-700">
+                        <button type="button" onclick="wfResubmitRxId=${rx.id};renderWfContent();" class="px-4 py-2 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white"><i class="fa-solid fa-pen mr-1"></i> Fix & Resubmit</button>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-200 dark:border-gray-700 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-sm sm:text-base font-bold text-gray-900 dark:text-white">${escapeHtml(rx.case_id)} <span class="text-xs font-normal text-gray-500">(v${rx.version} • ${escapeHtml(rx.clinical_phase)})</span></h4>
+                            <p class="text-xs text-gray-600 dark:text-gray-300">${escapeHtml(rx.diagnosis)}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] font-bold text-gray-500">${rx.progress.administered}/${rx.progress.total} given</span>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${badgeCls}">${escapeHtml(rx.status.replace(/_/g, ' '))}</span>
+                        </div>
+                    </div>
+                    <div class="space-y-2">${medsHtml}</div>
+                    ${reviewHtml}
+                    ${actionsHtml}
+                </div>
+            `;
+        }
+
+        function renderWfErrorHistory() {
+            if (wfErrorHistory.length === 0) {
+                return `<div class="bg-white dark:bg-gray-800 rounded-xl p-8 text-center text-sm text-gray-400 border dark:border-gray-700">No errors logged yet.</div>`;
+            }
+            return `
+                <div class="bg-white dark:bg-gray-800 overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm">
+                    <table class="w-full text-left text-xs sm:text-sm border-collapse">
+                        <thead>
+                            <tr class="bg-gray-100 dark:bg-gray-700/80 text-gray-700 dark:text-gray-200 text-xs uppercase">
+                                <th class="py-3 px-4">Case</th>
+                                <th class="py-3 px-4">Medicine</th>
+                                <th class="py-3 px-4">Category</th>
+                                <th class="py-3 px-4">Pharmacist Suggestion</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                            ${wfErrorHistory.map(e => `
+                                <tr>
+                                    <td class="py-3 px-4 font-semibold">${escapeHtml(e.case_id)}<div class="text-[11px] text-gray-400">${escapeHtml(e.diagnosis)}</div></td>
+                                    <td class="py-3 px-4">${escapeHtml(e.flagged_medicine || '-')}</td>
+                                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 text-xs font-semibold">${escapeHtml(e.error_category)}</span></td>
+                                    <td class="py-3 px-4">${escapeHtml(e.suggestion)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function openWfReturnModal(rxId) {
+            wfReturnRxId = rxId;
+            document.getElementById('wf-return-modal').classList.remove('hidden');
+        }
+
+        function closeWfReturnModal() {
+            wfReturnRxId = null;
+            document.getElementById('wf-return-modal').classList.add('hidden');
+        }
+
+        async function submitWfReturn() {
+            if (!wfReturnRxId) return;
+            const suggestion = document.getElementById('wf-ret-sugg').value.trim();
+            if (!suggestion) return alert("Please enter a suggestion.");
+            const token = sessionStorage.getItem("token");
+            const res = await fetch(`${API_URL}/workflow/prescriptions/${wfReturnRxId}/return`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({
+                    flagged_medicine: document.getElementById('wf-ret-med').value.trim(),
+                    error_category: document.getElementById('wf-ret-cat').value,
+                    original_entry: document.getElementById('wf-ret-orig').value.trim(),
+                    suggestion
+                })
+            });
+            if (res.ok) {
+                closeWfReturnModal();
+                showFloatingAlert("Returned to Doctor", "Error logged in Error History.");
+                loadWorkflowData(false);
+            } else {
+                alert("Failed to return prescription.");
+            }
+        }
+
+        async function pharmacistApprove(rxId) {
+            const token = sessionStorage.getItem("token");
+            const res = await fetch(`${API_URL}/workflow/prescriptions/${rxId}/approve`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ note: "All medications verified and safe to administer." })
+            });
+            if (res.ok) {
+                showFloatingAlert("Approved & Forwarded", "Sent to Nurse for administration.");
+                loadWorkflowData(false);
+            }
+        }
+
+        async function nurseMarkGiven(itemId) {
+            const token = sessionStorage.getItem("token");
+            const res = await fetch(`${API_URL}/workflow/items/${itemId}/administer`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({})
+            });
+            const data = await res.json();
+            if (res.ok) {
+                showFloatingAlert("Updated", data.message);
+                loadWorkflowData(false);
+            }
         }
     </script>
 </body>
