@@ -1848,23 +1848,18 @@
         }
 
         async function login(event) {
-            if (event) event.preventDefault();
+            event.preventDefault();
             const username = document.getElementById("username").value.trim();
             const password = document.getElementById("password").value;
             const btn = document.getElementById("btn-login-submit");
-
-            if (!username || !password) {
-                showAuthMessage("Please enter username and password.", true);
-                return;
-            }
 
             btn.disabled = true;
             btn.textContent = "Logging in...";
 
             try {
                 const response = await fetch(`${API_URL}/auth/login`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ username, password })
                 });
 
@@ -1872,19 +1867,18 @@
 
                 if (response.ok && data && data.access_token) {
                     sessionStorage.setItem("token", data.access_token);
-                    document.getElementById('auth-message').classList.add('hidden');
+                    document.getElementById("auth-message").classList.add("hidden");
                     await fetchUserRole();
                 } else {
-                    showAuthMessage(formatHttpError(response, data, rawText, "Invalid credentials"), true);
+                    showAuthMessage(formatHttpError(response, data, rawText, "Invalid credentials or account deactivated."), true);
                 }
-            } catch (err) {
-                showAuthMessage("Server error. Check backend.", true);
+            } catch (error) {
+                showAuthMessage("Server unreachable. Check backend server.", true);
             } finally {
                 btn.disabled = false;
                 btn.textContent = "Login";
             }
         }
-
         function logout() {
             stopAdminNotificationPolling();
             if (wfPollTimer) { clearInterval(wfPollTimer); wfPollTimer = null; }
