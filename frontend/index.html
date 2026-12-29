@@ -701,7 +701,7 @@
     </div>
     <!-- ================================================================== -->
 
-    <<script>
+    <script>
         // AUTOMATIC API_URL (Works on Dev Tunnels, Cloud Hosts, and Localhost)
         const API_URL = window.location.protocol.startsWith("http")
             ? window.location.origin
@@ -2833,6 +2833,7 @@
         let wfActiveTab = '';
         let wfReturnRxId = null;
         let wfResubmitRxId = null;
+        let wfHighlightRxId = null;
         let wfPollTimer = null;
 
         function getWfRole() {
@@ -2852,7 +2853,8 @@
 
             const role = getWfRole();
             const sub = document.getElementById('wf-role-subtitle');
-            if (sub) sub.textContent = `${role} Workspace • Doctor → Pharmacist → Nurse`;
+            // Header mein ab sirf active role show hoga
+            if (sub) sub.textContent = `${role} Workspace`;
 
             const tabs = getWfTabsForRole(role);
             if (!wfActiveTab || !tabs.some(t => t.id === wfActiveTab)) {
@@ -2861,7 +2863,7 @@
             renderWfTabs();
             loadWorkflowData(false);
             if (!wfPollTimer) {
-                wfPollTimer = setInterval(pollWfNotifications, 8000);
+                wfPollTimer = setInterval(autoSyncWorkflow, 8000);
             }
         }
 
@@ -2930,6 +2932,20 @@
             renderWfContent();
         }
 
+        // Background auto-sync: refreshes notifications AND workflow cases silently (no logout!)
+        async function autoSyncWorkflow() {
+            const wfScreen = document.getElementById('workflow-screen');
+            if (wfScreen && !wfScreen.classList.contains('hidden')) {
+                if (wfActiveTab !== 'new_rx' && wfResubmitRxId === null) {
+                    await loadWorkflowData(false);
+                } else {
+                    await pollWfNotifications();
+                }
+            } else {
+                await pollWfNotifications();
+            }
+        }
+
         async function loadWorkflowData(showToast = false) {
             const token = sessionStorage.getItem("token");
             if (!token) return;
@@ -2992,8 +3008,9 @@
                     ? 'border-l-4 border-red-500 bg-red-50/50 dark:bg-red-900/15'
                     : (isOk ? 'border-l-4 border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/15' : 'border-l-4 border-blue-500');
                 const iconCls = isErr ? 'fa-triangle-exclamation text-red-500' : (isOk ? 'fa-circle-check text-emerald-500' : 'fa-bell text-blue-500');
+                const rxIdArg = n.prescription_id ? n.prescription_id : 'null';
                 return `
-                    <div onclick="markWfNotifRead(${n.id})" class="p-3 cursor-pointer hover:opacity-90 ${colorCls} ${n.is_read ? 'opacity-65' : ''}">
+                    <div onclick="openAlertCase(${n.id}, ${rxIdArg})" class="p-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/60 transition ${colorCls} ${n.is_read ? 'opacity-65' : ''}">
                         <div class="flex items-start gap-2">
                             <i class="fa-solid ${iconCls} mt-0.5 text-xs shrink-0"></i>
                             <div class="min-w-0 flex-1">
@@ -3007,6 +3024,56 @@
                     </div>
                 `;
             }).join('');
+        }
+
+        // Alert par click karne par usay read mark kare, sahi tab khole aur case card highlight kare
+        async function openAlertCase(notifId, prescriptionId) {
+            const token = sessionStorage.getItem("token");
+            document.getElementById('wf-notif-dropdown').classList.add('hidden');
+            try {
+                await fetch(`${API_URL}/workflow/notifications/${notifId}/read`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+            } catch (e) {}
+
+            await loadWorkflowData(false);
+
+            if (!prescriptionId) return;
+            const rx = wfPrescriptions.find(r => r.id === prescriptionId);
+            if (!rx) return;
+
+            const role = getWfRole();
+            const tabs = getWfTabsForRole(role);
+            let targetTab = wfActiveTab;
+
+            if (rx.status === 'completed') {
+                targetTab = 'completed';
+            } else if (rx.status === 'returned_to_doctor') {
+                targetTab = (role === 'Doctor' || role === 'Admin') ? 'returned' : 'errors';
+            } else if (rx.status === 'approved_for_nurse' || rx.status === 'partially_administered') {
+                targetTab = tabs.some(t => t.id === 'nurse_pending') ? 'nurse_pending' : 'pending';
+            } else if (rx.status === 'pending_pharmacist') {
+                targetTab = 'pending';
+            }
+
+            if (tabs.some(t => t.id === targetTab)) {
+                wfActiveTab = targetTab;
+            }
+            wfResubmitRxId = null;
+            wfHighlightRxId = prescriptionId;
+            renderWfTabs();
+            renderWfContent();
+
+            setTimeout(() => {
+                const el = document.getElementById(`wf-card-${prescriptionId}`);
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 80);
+            setTimeout(() => {
+                wfHighlightRxId = null;
+                const el = document.getElementById(`wf-card-${prescriptionId}`);
+                if (el) el.classList.remove('ring-2', 'ring-emerald-500', 'ring-offset-2');
+            }, 3500);
         }
 
         function toggleWfNotifDropdown(e) {
@@ -3174,6 +3241,7 @@
             if (wfResubmitRxId === rx.id) return renderNewRxForm(rx);
 
             const role = getWfRole();
+            const isHighlighted = wfHighlightRxId === rx.id;
             const statusBadges = {
                 pending_pharmacist: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
                 returned_to_doctor: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
@@ -3227,7 +3295,7 @@
             }
 
             return `
-                <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-200 dark:border-gray-700 space-y-3">
+                <div id="wf-card-${rx.id}" class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-200 dark:border-gray-700 space-y-3 transition-all ${isHighlighted ? 'ring-2 ring-emerald-500 ring-offset-2' : ''}">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h4 class="text-sm sm:text-base font-bold text-gray-900 dark:text-white">${escapeHtml(rx.case_id)} <span class="text-xs font-normal text-gray-500">(v${rx.version} • ${escapeHtml(rx.clinical_phase)})</span></h4>
