@@ -441,11 +441,6 @@
         </div>
     </div>
 
-    <button type="button" onclick="openPatientFilesScreen()" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-sm font-semibold transition">
-    <i class="fa-solid fa-folder-medical"></i>
-    <span>Patient Files</span>
-</button>
-
     <!-- ================= MAIN CHAT APP CONTAINER (With Sidebar) ================= -->
     <div id="chat-screen" class="hidden w-full max-w-6xl h-[100dvh] md:h-[95dvh] bg-white dark:bg-gray-800 md:rounded-2xl shadow-xl flex overflow-hidden transition-colors duration-300 relative">
         
@@ -704,107 +699,6 @@
             </div>
         </div>
     </div>
-
-    <!-- ================= PATIENT FILES SCREEN ================= -->
-<div id="patient-files-screen" class="hidden fixed inset-0 z-50 bg-gray-100 dark:bg-gray-900 flex flex-col">
-    <!-- Top Header -->
-    <div class="bg-emerald-700 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-md">
-        <div class="flex items-center gap-2.5">
-            <i class="fa-solid fa-folder-medical text-xl"></i>
-            <div>
-                <h2 class="text-sm sm:text-base font-bold leading-tight">Patient Files (Inpatient &amp; Surgical)</h2>
-                <p id="pf-role-subtitle" class="text-[11px] text-emerald-100">Workspace</p>
-            </div>
-        </div>
-        <div class="flex items-center gap-2">
-            <button type="button" onclick="openNewPatientModal()" id="pf-btn-new" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 hover:bg-emerald-50 shadow-sm">
-                <i class="fa-solid fa-plus mr-1"></i> New Patient File
-            </button>
-            <button type="button" onclick="loadPatientFiles()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/50">
-                <i class="fa-solid fa-rotate mr-1"></i> Refresh
-            </button>
-            <button type="button" onclick="closePatientFilesScreen()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-800 hover:bg-emerald-900">
-                <i class="fa-solid fa-arrow-left mr-1"></i> Back
-            </button>
-        </div>
-    </div>
-
-    <!-- Body -->
-    <div class="flex-1 overflow-y-auto p-3 sm:p-5 max-w-6xl w-full mx-auto space-y-4">
-        <!-- Search & Filter Bar -->
-        <div id="pf-list-controls" class="flex flex-wrap gap-2 items-center bg-white dark:bg-gray-800 p-3 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
-            <input type="text" id="pf-search-input" oninput="loadPatientFiles()" placeholder="Search by MRN, patient name, or diagnosis..." class="flex-1 min-w-[200px] px-3 py-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none">
-            <select id="pf-status-filter" onchange="loadPatientFiles()" class="px-3 py-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                <option value="">All Status</option>
-                <option value="admitted">Admitted</option>
-                <option value="discharged">Discharged / Follow-Up</option>
-            </select>
-        </div>
-
-        <!-- Patient List View -->
-        <div id="pf-list-view" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-
-        <!-- Single Patient Detail View -->
-        <div id="pf-detail-view" class="hidden space-y-4"></div>
-    </div>
-</div>
-
-<!-- New Patient Modal -->
-<div id="pf-new-modal" class="hidden fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-3">
-    <form onsubmit="submitNewPatientFile(event)" class="bg-white dark:bg-gray-800 w-full max-w-lg rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div class="bg-emerald-600 text-white px-4 py-3 flex items-center justify-between">
-            <h3 class="text-sm font-bold"><i class="fa-solid fa-user-plus mr-1.5"></i> Open New Patient File</h3>
-            <button type="button" onclick="closeNewPatientModal()" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <div class="p-4 space-y-3 text-xs sm:text-sm">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="font-semibold text-gray-600 dark:text-gray-300">MRN / File ID *</label>
-                    <input id="pf-new-mrn" required placeholder="PT-2026-101" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                </div>
-                <div>
-                    <label class="font-semibold text-gray-600 dark:text-gray-300">Patient Full Name *</label>
-                    <input id="pf-new-name" required placeholder="Ali Raza" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                </div>
-                <div>
-                    <label class="font-semibold text-gray-600 dark:text-gray-300">Age</label>
-                    <input id="pf-new-age" type="number" min="0" max="120" placeholder="45" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                </div>
-                <div>
-                    <label class="font-semibold text-gray-600 dark:text-gray-300">Gender</label>
-                    <select id="pf-new-gender" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Other">Other</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="font-semibold text-gray-600 dark:text-gray-300">Ward / Bed</label>
-                    <input id="pf-new-ward" placeholder="Ward 4 • Bed 12" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                </div>
-                <div>
-                    <label class="font-semibold text-gray-600 dark:text-gray-300">File Type *</label>
-                    <select id="pf-new-type" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <option value="inpatient">Inpatient (Medical / Daily)</option>
-                        <option value="surgical">Surgical (Pre / Intra / Post-op)</option>
-                    </select>
-                </div>
-            </div>
-            <div>
-                <label class="font-semibold text-gray-600 dark:text-gray-300">Primary Diagnosis *</label>
-                <input id="pf-new-dx" required placeholder="e.g. High-grade fever / Acute appendicitis" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-            </div>
-            <div>
-                <label class="font-semibold text-gray-600 dark:text-gray-300">Allergies</label>
-                <input id="pf-new-allergies" value="NKDA" placeholder="NKDA or Penicillin" class="mt-1 w-full p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-            </div>
-        </div>
-        <div class="px-4 py-3 bg-gray-50 dark:bg-gray-900/50 border-t dark:border-gray-700 flex justify-end gap-2">
-            <button type="button" onclick="closeNewPatientModal()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200">Cancel</button>
-            <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Create File</button>
-        </div>
-    </form>
-</div>
     <!-- ================================================================== -->
 
  <script>
@@ -1848,18 +1742,23 @@
         }
 
         async function login(event) {
-            event.preventDefault();
+            if (event) event.preventDefault();
             const username = document.getElementById("username").value.trim();
             const password = document.getElementById("password").value;
             const btn = document.getElementById("btn-login-submit");
+
+            if (!username || !password) {
+                showAuthMessage("Please enter username and password.", true);
+                return;
+            }
 
             btn.disabled = true;
             btn.textContent = "Logging in...";
 
             try {
                 const response = await fetch(`${API_URL}/auth/login`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ username, password })
                 });
 
@@ -1867,18 +1766,19 @@
 
                 if (response.ok && data && data.access_token) {
                     sessionStorage.setItem("token", data.access_token);
-                    document.getElementById("auth-message").classList.add("hidden");
+                    document.getElementById('auth-message').classList.add('hidden');
                     await fetchUserRole();
                 } else {
-                    showAuthMessage(formatHttpError(response, data, rawText, "Invalid credentials or account deactivated."), true);
+                    showAuthMessage(formatHttpError(response, data, rawText, "Invalid credentials"), true);
                 }
-            } catch (error) {
-                showAuthMessage("Server unreachable. Check backend server.", true);
+            } catch (err) {
+                showAuthMessage("Server error. Check backend.", true);
             } finally {
                 btn.disabled = false;
                 btn.textContent = "Login";
             }
         }
+
         function logout() {
             stopAdminNotificationPolling();
             if (wfPollTimer) { clearInterval(wfPollTimer); wfPollTimer = null; }
@@ -2978,6 +2878,7 @@
                 return [
                     { id: 'new_rx', label: 'New Rx' },
                     { id: 'returned', label: 'Returned (Fix)' },
+                    { id: 'stock_out', label: 'Stock-Out (Alt)' },
                     { id: 'pending', label: 'Pending Review' },
                     { id: 'completed', label: 'Completed' },
                     { id: 'errors', label: 'Error History' }
@@ -2986,7 +2887,6 @@
             if (role === 'Pharmacist') {
                 return [
                     { id: 'pending', label: 'Pending Review' },
-                    { id: 'stock_out', label: 'Stock-Out' },
                     { id: 'nurse_pending', label: 'With Nurse' },
                     { id: 'completed', label: 'Completed' },
                     { id: 'errors', label: 'Error History' }
@@ -3604,463 +3504,6 @@
                 loadWorkflowData(false);
             } else {
                 alert(data.detail || "Failed to report out-of-stock medicine.");
-            }
-        }
-
-        // ================= PATIENT FILES SYSTEM (Inpatient + Surgical + Follow-Up) =================
-        let pfList = [];
-        let pfActivePatient = null;
-        let pfActiveSection = 'Daily'; // Daily | Pre-op | Intra-op | Post-op | Vitals | Medications | Discharge
-
-        function openPatientFilesScreen() {
-            const sidebar = document.getElementById('sidebar');
-            const backdrop = document.getElementById('sidebar-backdrop');
-            if (window.innerWidth < 768 && sidebar && backdrop) {
-                sidebar.classList.add('-translate-x-full');
-                backdrop.classList.add('hidden');
-            }
-            document.getElementById('chat-screen').classList.add('hidden');
-            document.getElementById('admin-screen').classList.add('hidden');
-            document.getElementById('workflow-screen').classList.add('hidden');
-            document.getElementById('patient-files-screen').classList.remove('hidden');
-
-            const role = sessionStorage.getItem("user_role") || "";
-            const sub = document.getElementById('pf-role-subtitle');
-            if (sub) sub.textContent = `${role} Workspace`;
-
-            const newBtn = document.getElementById('pf-btn-new');
-            if (newBtn) newBtn.classList.toggle('hidden', !['Doctor', 'Pharmacist', 'Admin'].includes(role));
-
-            pfActivePatient = null;
-            document.getElementById('pf-list-controls').classList.remove('hidden');
-            document.getElementById('pf-list-view').classList.remove('hidden');
-            document.getElementById('pf-detail-view').classList.add('hidden');
-            loadPatientFiles();
-        }
-
-        function closePatientFilesScreen() {
-            document.getElementById('patient-files-screen').classList.add('hidden');
-            document.getElementById('chat-screen').classList.remove('hidden');
-        }
-
-        function openNewPatientModal() {
-            document.getElementById('pf-new-modal').classList.remove('hidden');
-        }
-
-        function closeNewPatientModal() {
-            document.getElementById('pf-new-modal').classList.add('hidden');
-        }
-
-        async function loadPatientFiles() {
-            const token = sessionStorage.getItem("token");
-            if (!token) return;
-            const search = (document.getElementById('pf-search-input')?.value || '').trim();
-            const status = (document.getElementById('pf-status-filter')?.value || '').trim();
-            const params = new URLSearchParams();
-            if (search) params.set('search', search);
-            if (status) params.set('status', status);
-
-            try {
-                const res = await fetch(`${API_URL}/patients?${params.toString()}`, {
-                    cache: "no-store",
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (res.ok) {
-                    pfList = await res.json();
-                    renderPatientList();
-                }
-            } catch (e) {
-                console.error("Failed to load patient files", e);
-            }
-        }
-
-        function renderPatientList() {
-            const container = document.getElementById('pf-list-view');
-            if (!container) return;
-            if (pfList.length === 0) {
-                container.innerHTML = `<div class="col-span-full bg-white dark:bg-gray-800 rounded-xl p-8 text-center text-sm text-gray-400 border dark:border-gray-700">No patient files found. Click "+ New Patient File" to start.</div>`;
-                return;
-            }
-            container.innerHTML = pfList.map(p => {
-                const isSurgical = p.file_type === 'surgical';
-                const isDischarged = p.status === 'discharged';
-                return `
-                    <div onclick="openPatientDetail(${p.id})" class="cursor-pointer bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700 shadow-sm hover:border-emerald-400 transition space-y-2">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div class="text-sm font-bold text-gray-900 dark:text-white">${escapeHtml(p.full_name)} <span class="text-xs font-normal text-gray-500">(${escapeHtml(p.mrn)})</span></div>
-                                <div class="text-xs text-gray-600 dark:text-gray-300 mt-0.5">${escapeHtml(p.primary_diagnosis)}</div>
-                            </div>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${isDischarged ? 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'}">${escapeHtml(p.status)}</span>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
-                            <span class="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-semibold">${isSurgical ? 'Surgical (Pre/Intra/Post)' : 'Inpatient'}</span>
-                            ${p.bed_ward ? `<span><i class="fa-solid fa-bed mr-1"></i>${escapeHtml(p.bed_ward)}</span>` : ''}
-                            ${p.age ? `<span>${p.age} yrs • ${escapeHtml(p.gender || '')}</span>` : ''}
-                            ${p.follow_up_date ? `<span class="text-amber-600 dark:text-amber-400 font-semibold"><i class="fa-regular fa-calendar mr-1"></i>Follow-up: ${escapeHtml(p.follow_up_date)}</span>` : ''}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        async function submitNewPatientFile(event) {
-            event.preventDefault();
-            const token = sessionStorage.getItem("token");
-            const payload = {
-                mrn: document.getElementById('pf-new-mrn').value.trim(),
-                full_name: document.getElementById('pf-new-name').value.trim(),
-                age: document.getElementById('pf-new-age').value ? parseInt(document.getElementById('pf-new-age').value, 10) : null,
-                gender: document.getElementById('pf-new-gender').value,
-                bed_ward: document.getElementById('pf-new-ward').value.trim(),
-                file_type: document.getElementById('pf-new-type').value,
-                primary_diagnosis: document.getElementById('pf-new-dx').value.trim(),
-                allergies: document.getElementById('pf-new-allergies').value.trim() || 'NKDA'
-            };
-            const res = await fetch(`${API_URL}/patients`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                body: JSON.stringify(payload)
-            });
-            const data = await res.json();
-            if (res.ok) {
-                closeNewPatientModal();
-                event.target.reset();
-                showFloatingAlert("File Created", `Opened file ${payload.mrn}`);
-                await loadPatientFiles();
-                openPatientDetail(data.patient.id);
-            } else {
-                alert(data.detail || "Failed to create patient file.");
-            }
-        }
-
-        async function openPatientDetail(patientId) {
-            const token = sessionStorage.getItem("token");
-            const res = await fetch(`${API_URL}/patients/${patientId}`, {
-                cache: "no-store",
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            if (!res.ok) return alert("Failed to open patient file.");
-            pfActivePatient = await res.json();
-            pfActiveSection = pfActivePatient.file_type === 'surgical' ? 'Pre-op' : 'Daily';
-
-            document.getElementById('pf-list-controls').classList.add('hidden');
-            document.getElementById('pf-list-view').classList.add('hidden');
-            document.getElementById('pf-detail-view').classList.remove('hidden');
-            renderPatientDetail();
-        }
-
-        function backToPatientList() {
-            pfActivePatient = null;
-            document.getElementById('pf-detail-view').classList.add('hidden');
-            document.getElementById('pf-list-controls').classList.remove('hidden');
-            document.getElementById('pf-list-view').classList.remove('hidden');
-            loadPatientFiles();
-        }
-
-        function selectPfSection(sec) {
-            pfActiveSection = sec;
-            renderPatientDetail();
-        }
-
-        function renderPatientDetail() {
-            const p = pfActivePatient;
-            if (!p) return;
-            const role = sessionStorage.getItem("user_role") || "";
-            const isSurgical = p.file_type === 'surgical';
-
-            const tabs = isSurgical
-                ? ['Pre-op', 'Intra-op', 'Post-op', 'Vitals', 'Medications', 'Discharge']
-                : ['Daily', 'Vitals', 'Medications', 'Discharge'];
-
-            const tabsHtml = tabs.map(t => `
-                <button type="button" onclick="selectPfSection('${t}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${pfActiveSection === t ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-gray-600'}">${t}</button>
-            `).join('');
-
-            let bodyHtml = '';
-            if (pfActiveSection === 'Vitals') {
-                bodyHtml = renderPfVitalsSection(p);
-            } else if (pfActiveSection === 'Medications') {
-                bodyHtml = renderPfMedicationsSection(p, role);
-            } else if (pfActiveSection === 'Discharge') {
-                bodyHtml = renderPfDischargeSection(p, role);
-            } else {
-                bodyHtml = renderPfNotesSection(p, pfActiveSection);
-            }
-
-            document.getElementById('pf-detail-view').innerHTML = `
-                <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
-                    <div class="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                            <button type="button" onclick="backToPatientList()" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline mb-1 inline-block"><i class="fa-solid fa-arrow-left mr-1"></i> All Patient Files</button>
-                            <h3 class="text-base sm:text-lg font-bold text-gray-900 dark:text-white">${escapeHtml(p.full_name)} <span class="text-xs font-normal text-gray-500">(${escapeHtml(p.mrn)})</span></h3>
-                            <p class="text-xs text-gray-600 dark:text-gray-300">${escapeHtml(p.primary_diagnosis)} • Allergies: <strong class="text-red-600 dark:text-red-400">${escapeHtml(p.allergies || 'NKDA')}</strong> ${p.bed_ward ? `• ${escapeHtml(p.bed_ward)}` : ''}</p>
-                        </div>
-                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${p.status === 'discharged' ? 'bg-gray-200 text-gray-700' : 'bg-emerald-100 text-emerald-700'}">${escapeHtml(p.status)}</span>
-                    </div>
-                    <div class="flex flex-wrap gap-2 pt-2 border-t dark:border-gray-700">${tabsHtml}</div>
-                </div>
-                ${bodyHtml}
-            `;
-        }
-
-        function renderPfNotesSection(p, section) {
-            const entries = (p.entries || []).filter(e => e.section === section);
-            return `
-                <form onsubmit="submitPfEntry(event, '${section}')" class="bg-white dark:bg-gray-800 rounded-xl p-4 border dark:border-gray-700 space-y-2.5">
-                    <h4 class="text-xs sm:text-sm font-bold text-gray-800 dark:text-white">Add ${section} Progress Note</h4>
-                    <textarea id="pf-entry-summary" required rows="2" placeholder="Clinical status, fever/symptoms, response to therapy..." class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"></textarea>
-                    <input id="pf-entry-labs" type="text" placeholder="Lab notes (optional): e.g. SCr 1.2, eGFR 68, WBC 11.4" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                    <div class="flex justify-end">
-                        <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Save ${section} Note</button>
-                    </div>
-                </form>
-                <div class="space-y-2">
-                    ${entries.length === 0 ? `<div class="bg-white dark:bg-gray-800 rounded-xl p-6 text-center text-xs text-gray-400 border dark:border-gray-700">No ${section} notes yet.</div>` : entries.map(e => `
-                        <div class="bg-white dark:bg-gray-800 rounded-xl p-3.5 border dark:border-gray-700 text-xs sm:text-sm">
-                            <div class="flex justify-between text-[11px] text-gray-400 mb-1">
-                                <span class="font-bold text-emerald-600 dark:text-emerald-400">${escapeHtml(e.created_by_role)} • ${escapeHtml(e.section)}</span>
-                                <span>${escapeHtml(formatShortTime(e.created_at))}</span>
-                            </div>
-                            <p class="text-gray-800 dark:text-gray-200 whitespace-pre-line">${escapeHtml(e.summary)}</p>
-                            ${e.lab_notes ? `<p class="text-[11px] text-blue-600 dark:text-blue-400 mt-1"><strong>Labs:</strong> ${escapeHtml(e.lab_notes)}</p>` : ''}
-                        </div>
-                    `).join('')}
-                </div>
-            `;
-        }
-
-        function renderPfVitalsSection(p) {
-            const vitals = p.vitals || [];
-            return `
-                <form onsubmit="submitPfVital(event)" class="bg-white dark:bg-gray-800 rounded-xl p-4 border dark:border-gray-700 space-y-3">
-                    <h4 class="text-xs sm:text-sm font-bold text-gray-800 dark:text-white">Record Daily Vitals</h4>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                        <input id="pf-v-phase" value="${p.file_type === 'surgical' ? 'Post-op' : 'Daily'}" placeholder="Phase" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-v-bp" placeholder="BP (120/80)" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-v-hr" type="number" placeholder="HR (bpm)" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-v-temp" type="number" step="0.1" placeholder="Temp (°C/°F)" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-v-spo2" type="number" placeholder="SpO2 (%)" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-v-rr" type="number" placeholder="RR (/min)" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-v-sugar" placeholder="Sugar (mg/dL)" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-v-note" placeholder="Note (optional)" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                    </div>
-                    <div class="flex justify-end">
-                        <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Save Vitals</button>
-                    </div>
-                </form>
-                <div class="bg-white dark:bg-gray-800 rounded-xl border dark:border-gray-700 overflow-x-auto">
-                    <table class="w-full text-left text-xs border-collapse">
-                        <thead><tr class="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-200"><th class="p-2.5">Time</th><th class="p-2.5">Phase</th><th class="p-2.5">BP</th><th class="p-2.5">HR</th><th class="p-2.5">Temp</th><th class="p-2.5">SpO2</th><th class="p-2.5">Sugar</th></tr></thead>
-                        <tbody class="divide-y dark:divide-gray-700">
-                            ${vitals.length === 0 ? `<tr><td colspan="7" class="p-4 text-center text-gray-400">No vitals recorded yet.</td></tr>` : vitals.map(v => `
-                                <tr>
-                                    <td class="p-2.5 whitespace-nowrap">${escapeHtml(formatShortTime(v.recorded_at))}</td>
-                                    <td class="p-2.5 font-semibold">${escapeHtml(v.phase)}</td>
-                                    <td class="p-2.5">${escapeHtml(v.bp || '-')}</td>
-                                    <td class="p-2.5">${v.heart_rate ?? '-'}</td>
-                                    <td class="p-2.5">${v.temperature ?? '-'}</td>
-                                    <td class="p-2.5">${v.spo2 ? v.spo2 + '%' : '-'}</td>
-                                    <td class="p-2.5">${escapeHtml(v.blood_sugar || '-')}</td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                </div>
-            `;
-        }
-
-        function renderPfMedicationsSection(p, role) {
-            const meds = p.medications || [];
-            const isDoctor = role === 'Doctor' || role === 'Admin';
-            const isPharm = role === 'Pharmacist' || role === 'Admin';
-
-            const formHtml = isDoctor ? `
-                <form onsubmit="submitPfMedOrder(event)" class="bg-white dark:bg-gray-800 rounded-xl p-4 border dark:border-gray-700 space-y-3">
-                    <h4 class="text-xs sm:text-sm font-bold text-gray-800 dark:text-white">Order / Change Medication (Pharmacist Confirmation Required)</h4>
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-                        <input id="pf-m-name" required placeholder="Medicine name" class="col-span-2 sm:col-span-1 p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-m-dose" required placeholder="Dose (1 g)" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-m-route" required value="IV" placeholder="Route" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-m-freq" required value="BD" placeholder="Freq" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-m-days" type="number" min="1" placeholder="Days (e.g. 4)" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                        <input id="pf-m-prev" placeholder="Previous therapy (if changing medicine)" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                        <input id="pf-m-reason" placeholder="Reason for change (optional)" class="p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
-                    </div>
-                    <div class="flex justify-end">
-                        <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Send to Pharmacist</button>
-                    </div>
-                </form>
-            ` : '';
-
-            return `
-                ${formHtml}
-                <div class="space-y-2">
-                    ${meds.length === 0 ? `<div class="bg-white dark:bg-gray-800 rounded-xl p-6 text-center text-xs text-gray-400 border dark:border-gray-700">No medications ordered yet.</div>` : meds.map(m => {
-                        const badgeCls = m.pharmacist_status === 'approved'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : (m.pharmacist_status === 'out_of_stock' ? 'bg-amber-100 text-amber-800' : (m.pharmacist_status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'));
-                        return `
-                            <div class="bg-white dark:bg-gray-800 rounded-xl p-3.5 border dark:border-gray-700 space-y-2 text-xs sm:text-sm">
-                                <div class="flex flex-wrap justify-between items-start gap-2">
-                                    <div>
-                                        <span class="font-bold text-gray-900 dark:text-white">${escapeHtml(m.medicine_name)}</span>
-                                        <span class="text-gray-600 dark:text-gray-300"> — ${escapeHtml(m.dose)} • ${escapeHtml(m.route)} • ${escapeHtml(m.frequency)}${m.duration_days ? ` • <strong>${m.duration_days} days</strong>` : ''}</span>
-                                        ${m.is_therapy_change ? `<div class="text-[11px] text-purple-600 dark:text-purple-400 mt-0.5"><i class="fa-solid fa-right-left mr-1"></i>Changed from: <strong>${escapeHtml(m.previous_therapy || 'N/A')}</strong> ${m.change_reason ? `(${escapeHtml(m.change_reason)})` : ''}</div>` : ''}
-                                        ${m.pharmacist_note ? `<div class="text-[11px] text-gray-500 mt-0.5"><strong>Pharmacist:</strong> ${escapeHtml(m.pharmacist_note)}</div>` : ''}
-                                    </div>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${badgeCls}">${escapeHtml(m.pharmacist_status.replace(/_/g, ' '))}</span>
-                                </div>
-                                ${isPharm && m.pharmacist_status === 'pending_pharmacist' ? `
-                                    <div class="flex flex-wrap justify-end gap-1.5 pt-2 border-t dark:border-gray-700">
-                                        <button type="button" onclick="confirmPfMed(${m.id}, 'out_of_stock')" class="px-2.5 py-1 rounded text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white">Out of Stock</button>
-                                        <button type="button" onclick="confirmPfMed(${m.id}, 'rejected')" class="px-2.5 py-1 rounded text-xs font-bold bg-red-600 hover:bg-red-700 text-white">Reject / Suggest</button>
-                                        <button type="button" onclick="confirmPfMed(${m.id}, 'approved')" class="px-3 py-1 rounded text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Confirm Safe</button>
-                                    </div>
-                                ` : ''}
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            `;
-        }
-
-        function renderPfDischargeSection(p, role) {
-            const isDoctor = role === 'Doctor' || role === 'Admin';
-            if (p.status === 'discharged') {
-                return `
-                    <div class="bg-white dark:bg-gray-800 rounded-xl p-4 border dark:border-gray-700 space-y-2 text-xs sm:text-sm">
-                        <h4 class="font-bold text-emerald-700 dark:text-emerald-400"><i class="fa-solid fa-file-circle-check mr-1"></i> Discharge Summary (Saved for Follow-Up)</h4>
-                        <p class="text-gray-800 dark:text-gray-200 whitespace-pre-line">${escapeHtml(p.discharge_summary || 'No summary')}</p>
-                        ${p.follow_up_date ? `<p class="text-xs font-semibold text-amber-600 dark:text-amber-400">Follow-up Date: ${escapeHtml(p.follow_up_date)}</p>` : ''}
-                    </div>
-                `;
-            }
-            if (!isDoctor) {
-                return `<div class="bg-white dark:bg-gray-800 rounded-xl p-6 text-center text-xs text-gray-400 border dark:border-gray-700">Patient is currently admitted. Only Doctor can discharge.</div>`;
-            }
-            return `
-                <form onsubmit="submitPfDischarge(event)" class="bg-white dark:bg-gray-800 rounded-xl p-4 border dark:border-gray-700 space-y-3 text-xs sm:text-sm">
-                    <h4 class="font-bold text-gray-800 dark:text-white">Discharge Patient &amp; Save Follow-Up Summary</h4>
-                    <textarea id="pf-dis-summary" required rows="3" placeholder="Summary of issue, treatment given, when resolved, and discharge medications..." class="w-full p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"></textarea>
-                    <div>
-                        <label class="font-semibold text-gray-600 dark:text-gray-300">Next Follow-Up Date (e.g. after 5 or 10 days)</label>
-                        <input id="pf-dis-date" type="date" class="mt-1 p-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white block">
-                    </div>
-                    <div class="flex justify-end">
-                        <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Discharge &amp; Archive History</button>
-                    </div>
-                </form>
-            `;
-        }
-
-        async function submitPfEntry(event, section) {
-            event.preventDefault();
-            const token = sessionStorage.getItem("token");
-            const res = await fetch(`${API_URL}/patients/${pfActivePatient.id}/entries`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                body: JSON.stringify({
-                    section,
-                    summary: document.getElementById('pf-entry-summary').value.trim(),
-                    lab_notes: document.getElementById('pf-entry-labs').value.trim() || null
-                })
-            });
-            if (res.ok) {
-                showFloatingAlert("Saved", `${section} note added.`);
-                openPatientDetail(pfActivePatient.id);
-            } else {
-                alert("Failed to save note.");
-            }
-        }
-
-        async function submitPfVital(event) {
-            event.preventDefault();
-            const token = sessionStorage.getItem("token");
-            const res = await fetch(`${API_URL}/patients/${pfActivePatient.id}/vitals`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                body: JSON.stringify({
-                    phase: document.getElementById('pf-v-phase').value.trim() || 'Daily',
-                    bp: document.getElementById('pf-v-bp').value.trim() || null,
-                    heart_rate: document.getElementById('pf-v-hr').value ? parseInt(document.getElementById('pf-v-hr').value, 10) : null,
-                    temperature: document.getElementById('pf-v-temp').value ? parseFloat(document.getElementById('pf-v-temp').value) : null,
-                    spo2: document.getElementById('pf-v-spo2').value ? parseInt(document.getElementById('pf-v-spo2').value, 10) : null,
-                    resp_rate: document.getElementById('pf-v-rr').value ? parseInt(document.getElementById('pf-v-rr').value, 10) : null,
-                    blood_sugar: document.getElementById('pf-v-sugar').value.trim() || null,
-                    note: document.getElementById('pf-v-note').value.trim() || null
-                })
-            });
-            if (res.ok) {
-                showFloatingAlert("Vitals Saved", "Daily vitals recorded.");
-                openPatientDetail(pfActivePatient.id);
-            } else {
-                alert("Failed to save vitals.");
-            }
-        }
-
-        async function submitPfMedOrder(event) {
-            event.preventDefault();
-            const token = sessionStorage.getItem("token");
-            const prev = document.getElementById('pf-m-prev').value.trim();
-            const res = await fetch(`${API_URL}/patients/${pfActivePatient.id}/medications`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                body: JSON.stringify({
-                    section: pfActivePatient.file_type === 'surgical' ? 'Post-op' : 'Daily',
-                    medicine_name: document.getElementById('pf-m-name').value.trim(),
-                    dose: document.getElementById('pf-m-dose').value.trim(),
-                    route: document.getElementById('pf-m-route').value.trim(),
-                    frequency: document.getElementById('pf-m-freq').value.trim(),
-                    duration_days: document.getElementById('pf-m-days').value ? parseInt(document.getElementById('pf-m-days').value, 10) : null,
-                    is_therapy_change: !!prev,
-                    previous_therapy: prev || null,
-                    change_reason: document.getElementById('pf-m-reason').value.trim() || null
-                })
-            });
-            if (res.ok) {
-                showFloatingAlert("Sent to Pharmacist", "Waiting for pharmacist confirmation.");
-                openPatientDetail(pfActivePatient.id);
-            } else {
-                alert("Failed to order medication.");
-            }
-        }
-
-        async function confirmPfMed(medId, status) {
-            const note = prompt(`Pharmacist note for marking as '${status}':`, status === 'approved' ? 'Verified and safe.' : (status === 'out_of_stock' ? 'Currently out of stock.' : 'Please adjust therapy.'));
-            if (note === null) return;
-            const token = sessionStorage.getItem("token");
-            const res = await fetch(`${API_URL}/patients/medications/${medId}/confirm`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                body: JSON.stringify({ status, note: note.trim() })
-            });
-            if (res.ok) {
-                showFloatingAlert("Updated", `Marked as ${status}`);
-                openPatientDetail(pfActivePatient.id);
-            } else {
-                alert("Failed to update medication status.");
-            }
-        }
-
-        async function submitPfDischarge(event) {
-            event.preventDefault();
-            const token = sessionStorage.getItem("token");
-            const res = await fetch(`${API_URL}/patients/${pfActivePatient.id}/discharge`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                body: JSON.stringify({
-                    discharge_summary: document.getElementById('pf-dis-summary').value.trim(),
-                    follow_up_date: document.getElementById('pf-dis-date').value || null
-                })
-            });
-            if (res.ok) {
-                showFloatingAlert("Discharged", "Patient file saved for future follow-up.");
-                openPatientDetail(pfActivePatient.id);
-            } else {
-                alert("Failed to discharge patient.");
             }
         }
     </script>
