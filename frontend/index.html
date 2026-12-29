@@ -2878,7 +2878,6 @@
                 return [
                     { id: 'new_rx', label: 'New Rx' },
                     { id: 'returned', label: 'Returned (Fix)' },
-                    { id: 'stock_out', label: 'Stock-Out (Alt)' },
                     { id: 'pending', label: 'Pending Review' },
                     { id: 'completed', label: 'Completed' },
                     { id: 'errors', label: 'Error History' }
@@ -2887,6 +2886,7 @@
             if (role === 'Pharmacist') {
                 return [
                     { id: 'pending', label: 'Pending Review' },
+                    { id: 'stock_out', label: 'Stock-Out' },
                     { id: 'nurse_pending', label: 'With Nurse' },
                     { id: 'completed', label: 'Completed' },
                     { id: 'errors', label: 'Error History' }
