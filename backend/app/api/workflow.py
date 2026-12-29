@@ -59,6 +59,10 @@ class NurseAdministerIn(BaseModel):
     nurse_note: Optional[str] = None
 
 
+class NurseUnavailableIn(BaseModel):
+    note: Optional[str] = "Medicine currently out of stock / unavailable in ward."
+
+
 # ---------------- Helper Functions ----------------
 def _get_role_name(user: User) -> str:
     if getattr(user, "role", None) is None:
@@ -246,7 +250,7 @@ def create_prescription(
     }
 
 
-# ---------------- 2. Doctor: Fix & Resubmit Returned Prescription ----------------
+# ---------------- 2. Doctor: Fix OR Replace Stock-Out & Resubmit ----------------
 @router.put("/prescriptions/{rx_id}/resubmit")
 def resubmit_prescription(
     rx_id: int,
@@ -261,8 +265,13 @@ def resubmit_prescription(
     rx = db.query(WorkflowPrescription).filter(WorkflowPrescription.id == rx_id).first()
     if not rx:
         raise HTTPException(status_code=404, detail="Prescription not found.")
-    if rx.status != "returned_to_doctor":
-        raise HTTPException(status_code=400, detail="Only returned prescriptions can be resubmitted.")
+    if rx.status not in ("returned_to_doctor", "unavailable_requested"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only returned or stock-out prescriptions can be resubmitted.",
+        )
+
+    is_stock_alt = rx.status == "unavailable_requested"
 
     if payload.diagnosis:
         rx.diagnosis = payload.diagnosis.strip()
@@ -274,7 +283,7 @@ def resubmit_prescription(
     rx.version += 1
     rx.status = "pending_pharmacist"
 
-    # Replace old medicine rows with corrected rows
+    # Replace old medicine rows with corrected / alternative rows
     db.query(PrescriptionItem).filter(PrescriptionItem.prescription_id == rx.id).delete()
     for item in payload.items:
         db.add(
@@ -293,24 +302,42 @@ def resubmit_prescription(
             prescription_id=rx.id,
             reviewer_id=current_user.id,
             reviewer_role="Doctor",
-            action="doctor_resubmitted",
+            action="doctor_substituted_stockout" if is_stock_alt else "doctor_resubmitted",
             version=rx.version,
+            error_category="Alternative for Stock-Out" if is_stock_alt else None,
             suggestion=payload.revision_note.strip(),
         )
     )
 
-    _notify_role(
-        db=db,
-        role_name="Pharmacist",
-        title=f"Revised Rx (v{rx.version}): {rx.case_id}",
-        message=f"Doctor updated and resubmitted prescription. Note: {payload.revision_note[:100]}",
-        notif_type="info",
-        prescription_id=rx.id,
-    )
+    if is_stock_alt:
+        _notify_role(
+            db=db,
+            role_name="Pharmacist",
+            title=f"Stock-Out Alt Rx (v{rx.version}): {rx.case_id}",
+            message=f"Doctor changed unavailable medicine to an alternative. Note: {payload.revision_note[:110]}",
+            notif_type="warning",
+            prescription_id=rx.id,
+        )
+    else:
+        _notify_role(
+            db=db,
+            role_name="Pharmacist",
+            title=f"Revised Rx (v{rx.version}): {rx.case_id}",
+            message=f"Doctor updated and resubmitted prescription. Note: {payload.revision_note[:100]}",
+            notif_type="info",
+            prescription_id=rx.id,
+        )
 
     db.commit()
     db.refresh(rx)
-    return {"message": "Revised prescription sent back to Pharmacist.", "prescription": _serialize_prescription(rx)}
+    return {
+        "message": (
+            "Alternative prescription sent to Pharmacist for verification."
+            if is_stock_alt
+            else "Revised prescription sent back to Pharmacist."
+        ),
+        "prescription": _serialize_prescription(rx),
+    }
 
 
 # ---------------- 3. Pharmacist: Return with Error & Suggestion ----------------
@@ -416,7 +443,7 @@ def approve_prescription(
     return {"message": "Prescription approved and sent to Nurse.", "prescription": _serialize_prescription(rx)}
 
 
-# ---------------- 5. Nurse: Per-Medicine Administer Checkbox (Option B) ----------------
+# ---------------- 5. Nurse: Per-Medicine Administer Checkbox ----------------
 @router.post("/items/{item_id}/administer")
 def mark_item_administered(
     item_id: int,
@@ -477,6 +504,67 @@ def mark_item_administered(
     db.refresh(rx)
     return {
         "message": "All medications completed!" if all_done else f"'{item.medicine_name}' marked as given.",
+        "prescription": _serialize_prescription(rx),
+    }
+
+
+# ---------------- 5b. Nurse: Report Medicine Unavailable / Out of Stock ----------------
+@router.post("/items/{item_id}/unavailable")
+def report_item_unavailable(
+    item_id: int,
+    payload: NurseUnavailableIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    role = _get_role_name(current_user)
+    if role not in ("Nurse", "Admin"):
+        raise HTTPException(status_code=403, detail="Only Nurse can report unavailable medications.")
+
+    item = db.query(PrescriptionItem).filter(PrescriptionItem.id == item_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Medication item not found.")
+
+    rx = (
+        db.query(WorkflowPrescription)
+        .options(selectinload(WorkflowPrescription.items))
+        .filter(WorkflowPrescription.id == item.prescription_id)
+        .first()
+    )
+    if rx.status not in ("approved_for_nurse", "partially_administered"):
+        raise HTTPException(status_code=400, detail="Only approved prescriptions can be reported unavailable.")
+
+    note_text = (payload.note or "Medicine currently out of stock / unavailable in ward.").strip()
+    item.nurse_note = f"UNAVAILABLE: {note_text}"
+    rx.status = "unavailable_requested"
+    rx.nurse_id = current_user.id
+
+    db.add(
+        PrescriptionReview(
+            prescription_id=rx.id,
+            reviewer_id=current_user.id,
+            reviewer_role="Nurse",
+            action="unavailable_reported",
+            version=rx.version,
+            flagged_medicine=item.medicine_name,
+            error_category="Out of Stock / Unavailable",
+            original_entry=f"{item.medicine_name} {item.dose} {item.route} {item.frequency}",
+            suggestion=note_text,
+        )
+    )
+
+    _notify_user(
+        db=db,
+        user_id=rx.doctor_id,
+        title=f"Stock-Out: {rx.case_id} ({item.medicine_name})",
+        message=f"Nurse reported '{item.medicine_name}' is unavailable. Please prescribe an alternative. Note: {note_text[:100]}",
+        notif_type="warning",
+        prescription_id=rx.id,
+    )
+
+    db.commit()
+    db.refresh(rx)
+    return {
+        "message": f"Doctor notified that '{item.medicine_name}' is unavailable.",
         "prescription": _serialize_prescription(rx),
     }
 
