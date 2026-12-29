@@ -443,17 +443,17 @@ def approve_prescription(
     return {"message": "Prescription approved and sent to Nurse.", "prescription": _serialize_prescription(rx)}
 
 
-# ---------------- 5. Nurse: Per-Medicine Administer Checkbox ----------------
-@router.post("/items/{item_id}/administer")
-def mark_item_administered(
+# ---------------- 5b. Pharmacist: Report Medicine Unavailable / Out of Stock ----------------
+@router.post("/items/{item_id}/unavailable")
+def report_item_unavailable(
     item_id: int,
-    payload: NurseAdministerIn,
+    payload: NurseUnavailableIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     role = _get_role_name(current_user)
-    if role not in ("Nurse", "Admin"):
-        raise HTTPException(status_code=403, detail="Only Nurse can mark medications as administered.")
+    if role not in ("Pharmacist", "Admin"):
+        raise HTTPException(status_code=403, detail="Only Pharmacist can report out-of-stock medications.")
 
     item = db.query(PrescriptionItem).filter(PrescriptionItem.id == item_id).first()
     if not item:
@@ -465,49 +465,43 @@ def mark_item_administered(
         .filter(WorkflowPrescription.id == item.prescription_id)
         .first()
     )
-    if rx.status not in ("approved_for_nurse", "partially_administered"):
-        raise HTTPException(status_code=400, detail="Prescription must be approved by Pharmacist first.")
+    if rx.status != "pending_pharmacist":
+        raise HTTPException(status_code=400, detail="Only prescriptions pending pharmacist review can be flagged out of stock.")
 
-    item.is_administered = True
-    item.administered_by_id = current_user.id
-    item.administered_at = datetime.now(timezone.utc)
-    if payload.nurse_note:
-        item.nurse_note = payload.nurse_note.strip()
+    note_text = (payload.note or "Medicine currently out of stock in pharmacy.").strip()
+    item.nurse_note = f"OUT OF STOCK: {note_text}"
+    rx.status = "unavailable_requested"
+    rx.pharmacist_id = current_user.id
 
-    rx.nurse_id = current_user.id
-
-    all_done = all(i.is_administered for i in rx.items)
-    if all_done:
-        rx.status = "completed"
-        rx.completed_at = datetime.now(timezone.utc)
-        _notify_user(
-            db=db,
-            user_id=rx.doctor_id,
-            title=f"Case Completed: {rx.case_id}",
-            message="Nurse has administered all prescribed medications.",
-            notif_type="success",
+    db.add(
+        PrescriptionReview(
             prescription_id=rx.id,
+            reviewer_id=current_user.id,
+            reviewer_role="Pharmacist",
+            action="unavailable_reported",
+            version=rx.version,
+            flagged_medicine=item.medicine_name,
+            error_category="Out of Stock / Unavailable",
+            original_entry=f"{item.medicine_name} {item.dose} {item.route} {item.frequency}",
+            suggestion=note_text,
         )
-        if rx.pharmacist_id:
-            _notify_user(
-                db=db,
-                user_id=rx.pharmacist_id,
-                title=f"Case Completed: {rx.case_id}",
-                message="All medications verified by you have been administered by Nurse.",
-                notif_type="success",
-                prescription_id=rx.id,
-            )
-    else:
-        rx.status = "partially_administered"
+    )
+
+    _notify_user(
+        db=db,
+        user_id=rx.doctor_id,
+        title=f"Stock-Out: {rx.case_id} ({item.medicine_name})",
+        message=f"Pharmacist reported '{item.medicine_name}' is out of stock. Please prescribe an alternative. Note: {note_text[:100]}",
+        notif_type="warning",
+        prescription_id=rx.id,
+    )
 
     db.commit()
     db.refresh(rx)
     return {
-        "message": "All medications completed!" if all_done else f"'{item.medicine_name}' marked as given.",
+        "message": f"Doctor notified that '{item.medicine_name}' is out of stock.",
         "prescription": _serialize_prescription(rx),
     }
-
-
 # ---------------- 5b. Nurse: Report Medicine Unavailable / Out of Stock ----------------
 @router.post("/items/{item_id}/unavailable")
 def report_item_unavailable(

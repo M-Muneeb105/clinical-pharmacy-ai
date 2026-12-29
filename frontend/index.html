@@ -3269,6 +3269,7 @@
 
             const medsHtml = rx.items.map(item => {
                 const canNurseTick = (role === 'Nurse' || role === 'Admin') && !item.is_administered && (rx.status === 'approved_for_nurse' || rx.status === 'partially_administered');
+                const canPharmStockOut = (role === 'Pharmacist' || role === 'Admin') && rx.status === 'pending_pharmacist';
                 return `
                     <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-gray-50 dark:bg-gray-900/50 border dark:border-gray-700">
                         <div class="text-xs sm:text-sm">
@@ -3276,16 +3277,18 @@
                             <span class="text-gray-600 dark:text-gray-300"> — ${escapeHtml(item.dose)} • ${escapeHtml(item.route)} • ${escapeHtml(item.frequency)}</span>
                             ${item.is_administered
                                 ? `<div class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5"><i class="fa-solid fa-check"></i> Given ${item.administered_at ? escapeHtml(formatShortTime(item.administered_at)) : ''}</div>`
-                                : (item.nurse_note && item.nurse_note.startsWith('UNAVAILABLE')
+                                : (item.nurse_note && (item.nurse_note.startsWith('UNAVAILABLE') || item.nurse_note.startsWith('OUT OF STOCK'))
                                     ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 font-semibold"><i class="fa-solid fa-box-open"></i> ${escapeHtml(item.nurse_note)}</div>`
-                                    : `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5"><i class="fa-regular fa-clock"></i> Pending administration</div>`)}
+                                    : `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5"><i class="fa-regular fa-clock"></i> Pending ${rx.status === 'pending_pharmacist' ? 'pharmacist review' : 'administration'}</div>`)}
                         </div>
-                        ${canNurseTick ? `
-                            <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="nurseReportUnavailable(${item.id}, '${escapeHtml(item.medicine_name).replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white"><i class="fa-solid fa-box-open mr-1"></i> Out of Stock</button>
+                        <div class="flex items-center gap-1.5">
+                            ${canPharmStockOut ? `
+                                <button type="button" onclick="pharmacistReportStockOut(${item.id}, '${escapeHtml(item.medicine_name).replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white"><i class="fa-solid fa-box-open mr-1"></i> Out of Stock</button>
+                            ` : ''}
+                            ${canNurseTick ? `
                                 <button type="button" onclick="nurseMarkGiven(${item.id})" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"><i class="fa-solid fa-check mr-1"></i> Mark Given</button>
-                            </div>
-                        ` : ''}
+                            ` : ''}
+                        </div>
                     </div>
                 `;
             }).join('');
@@ -3482,10 +3485,10 @@
             }
         }
 
-        async function nurseReportUnavailable(itemId, medName) {
+       async function pharmacistReportStockOut(itemId, medName) {
             const note = prompt(
-                `Report '${medName}' as Out of Stock / Unavailable.\nEnter note for Doctor:`,
-                "Medicine unavailable in ward stock. Please prescribe an alternative."
+                `Report '${medName}' as Out of Stock.\nEnter note for Doctor:`,
+                "Medicine out of stock in pharmacy. Please prescribe an alternative."
             );
             if (!note || !note.trim()) return;
 
@@ -3500,7 +3503,7 @@
                 showFloatingAlert("Stock-Out Reported", data.message);
                 loadWorkflowData(false);
             } else {
-                alert(data.detail || "Failed to report unavailable medicine.");
+                alert(data.detail || "Failed to report out-of-stock medicine.");
             }
         }
     </script>
