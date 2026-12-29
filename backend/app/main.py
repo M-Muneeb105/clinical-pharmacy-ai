@@ -5,7 +5,8 @@ from fastapi.responses import FileResponse
 
 from backend.app.db.session import engine
 from backend.app.db.base import Base
-import backend.app.models.workflow  # noqa: F401 - register workflow tables
+import backend.app.models.workflow      # noqa: F401 - register workflow tables
+import backend.app.models.patient_file  # noqa: F401 - register patient file tables
 
 from backend.app.api.auth import router as auth_router
 from backend.app.api.admin import router as admin_router
@@ -14,6 +15,7 @@ from backend.app.api.medicine import router as medicine_router
 from backend.app.api.prescription import router as prescription_router
 from backend.app.api.chat import router as chat_router
 from backend.app.api.workflow import router as workflow_router
+from backend.app.api.patient_files import router as patient_files_router
 
 # Automatically create missing database tables on startup
 Base.metadata.create_all(bind=engine)
@@ -40,6 +42,7 @@ app.include_router(medicine_router)
 app.include_router(prescription_router)
 app.include_router(chat_router)
 app.include_router(workflow_router)
+app.include_router(patient_files_router)
 
 # Locate frontend/index.html
 BASE_DIR = Path(__file__).resolve().parents[2]
