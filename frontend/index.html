@@ -701,7 +701,7 @@
     </div>
     <!-- ================================================================== -->
 
-    <script>
+    <<script>
         // AUTOMATIC API_URL (Works on Dev Tunnels, Cloud Hosts, and Localhost)
         const API_URL = window.location.protocol.startsWith("http")
             ? window.location.origin
@@ -2903,10 +2903,23 @@
 
         function renderWfTabs() {
             const bar = document.getElementById('wf-tabs-bar');
+            if (!bar) return;
             const tabs = getWfTabsForRole(getWfRole());
+            const returnedCount = wfPrescriptions.filter(r => r.status === 'returned_to_doctor').length;
+            const pendingCount = wfPrescriptions.filter(r => r.status === 'pending_pharmacist').length;
+            const nurseCount = wfPrescriptions.filter(r => r.status === 'approved_for_nurse' || r.status === 'partially_administered').length;
+
             bar.innerHTML = tabs.map(t => {
                 const active = t.id === wfActiveTab;
-                return `<button type="button" onclick="selectWfTab('${t.id}')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition ${active ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-gray-600'}">${escapeHtml(t.label)}</button>`;
+                let badge = '';
+                if (t.id === 'returned' && returnedCount > 0) {
+                    badge = `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-red-500 text-white">${returnedCount}</span>`;
+                } else if (t.id === 'pending' && pendingCount > 0) {
+                    badge = `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full ${active ? 'bg-white text-emerald-700' : 'bg-blue-100 text-blue-700'}">${pendingCount}</span>`;
+                } else if (t.id === 'nurse_pending' && nurseCount > 0) {
+                    badge = `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full ${active ? 'bg-white text-emerald-700' : 'bg-amber-100 text-amber-800'}">${nurseCount}</span>`;
+                }
+                return `<button type="button" onclick="selectWfTab('${t.id}')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center ${active ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-gray-600'}">${escapeHtml(t.label)}${badge}</button>`;
             }).join('');
         }
 
@@ -2933,6 +2946,7 @@
                     wfNotifications = nd.notifications || [];
                     updateWfNotifUI(nd.unread_count || 0);
                 }
+                renderWfTabs();
                 renderWfContent();
                 if (showToast) showFloatingAlert("Workflow Refreshed", "Latest cases & alerts loaded.");
             } catch (e) {
@@ -3043,7 +3057,7 @@
                 <form onsubmit="submitWfPrescription(event, ${existing ? existing.id : 'null'})" class="bg-white dark:bg-gray-800 rounded-2xl p-4 sm:p-6 shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
                     <h3 class="text-base sm:text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2">
                         <i class="fa-solid ${isResubmit ? 'fa-pen-to-square text-amber-500' : 'fa-file-medical text-emerald-600'}"></i>
-                        ${isResubmit ? `Fix & Resubmit ${escapeHtml(existing.case_id)} (v${existing.version + 1})` : 'Create New Prescription'}
+                        ${isResubmit ? `Review, Edit & Resubmit ${escapeHtml(existing.case_id)} (v${existing.version + 1})` : 'Create New Prescription'}
                     </h3>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
@@ -3074,7 +3088,7 @@
 
                     <div>
                         <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300">${isResubmit ? 'Correction Note for Pharmacist *' : 'Clinical Notes (optional)'}</label>
-                        <textarea id="wf-notes" rows="2" ${isResubmit ? 'required' : ''} class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" placeholder="${isResubmit ? 'Describe what you corrected...' : 'Allergies, SCr/eGFR, or special notes...'}"></textarea>
+                        <textarea id="wf-notes" rows="2" ${isResubmit ? 'required' : ''} class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" placeholder="${isResubmit ? 'Describe what you changed or why you added an alternative medicine...' : 'Allergies, SCr/eGFR, or special notes...'}"></textarea>
                     </div>
 
                     <div class="flex justify-end gap-2">
@@ -3201,8 +3215,13 @@
                 `;
             } else if ((role === 'Doctor' || role === 'Admin') && rx.status === 'returned_to_doctor') {
                 actionsHtml = `
-                    <div class="flex justify-end pt-2 border-t dark:border-gray-700">
-                        <button type="button" onclick="wfResubmitRxId=${rx.id};renderWfContent();" class="px-4 py-2 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white"><i class="fa-solid fa-pen mr-1"></i> Fix & Resubmit</button>
+                    <div class="flex flex-wrap justify-end gap-2 pt-2 border-t dark:border-gray-700">
+                        <button type="button" onclick="doctorKeepOriginal(${rx.id})" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-gray-600 hover:bg-gray-700 text-white">
+                            <i class="fa-solid fa-shield-halved mr-1"></i> Keep Original (No Change)
+                        </button>
+                        <button type="button" onclick="wfResubmitRxId=${rx.id};renderWfContent();" class="px-4 py-2 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white">
+                            <i class="fa-solid fa-pen-to-square mr-1"></i> Review, Edit / Add Better Med & Resubmit
+                        </button>
                     </div>
                 `;
             }
@@ -3224,6 +3243,42 @@
                     ${actionsHtml}
                 </div>
             `;
+        }
+
+        async function doctorKeepOriginal(rxId) {
+            const rx = wfPrescriptions.find(r => r.id === rxId);
+            if (!rx) return;
+            const reason = prompt("Reason for continuing WITHOUT changing the prescription (sent back to Pharmacist):", "Clinically justified to continue original regimen.");
+            if (!reason || !reason.trim()) return;
+
+            const token = sessionStorage.getItem("token");
+            const items = (rx.items || []).map(i => ({
+                medicine_name: i.medicine_name,
+                dose: i.dose,
+                route: i.route,
+                frequency: i.frequency,
+                duration: i.duration || null
+            }));
+
+            const res = await fetch(`${API_URL}/workflow/prescriptions/${rxId}/resubmit`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({
+                    diagnosis: rx.diagnosis,
+                    clinical_phase: rx.clinical_phase,
+                    revision_note: `Kept original (No change): ${reason.trim()}`,
+                    items
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                showFloatingAlert("Sent Back to Pharmacist", "Prescription kept unchanged with your clinical justification.");
+                wfActiveTab = 'pending';
+                renderWfTabs();
+                loadWorkflowData(false);
+            } else {
+                alert(data.detail || "Failed to send back prescription.");
+            }
         }
 
         function renderWfErrorHistory() {
