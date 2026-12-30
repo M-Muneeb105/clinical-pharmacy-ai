@@ -2978,6 +2978,10 @@
         }
 
         function openWorkflowScreen() {
+            document.getElementById("chat-screen")?.classList.add("hidden");
+            document.getElementById("admin-screen")?.classList.add("hidden");
+            document.getElementById("patient-files-screen")?.classList.add("hidden");
+            document.getElementById("workflow-screen")?.classList.remove("hidden");
             const sidebar = document.getElementById('sidebar');
             const backdrop = document.getElementById('sidebar-backdrop');
             if (window.innerWidth < 768 && sidebar && backdrop) {
