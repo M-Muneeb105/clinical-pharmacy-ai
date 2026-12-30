@@ -1210,9 +1210,6 @@
                 btnCaseSolver.classList.add('hidden');
                 btnUploadRx.classList.add('hidden');
             } 
-            else if (role === 'Doctor') {
-                btnUploadRx.classList.add('hidden');
-            }
             else if (role === 'Admin') {
                 btnAdminPanel.classList.remove('hidden');
                 headerAdminBtn.classList.remove('hidden');
@@ -3014,20 +3011,20 @@ const tabs = getWfTabsForRole(role);
             document.getElementById('chat-screen').classList.remove('hidden');
         }
 
-        function getWfTabsForRole(role) {
-            if (role === 'Doctor' || role === 'Admin') {
+function getWfTabsForRole(role) {
+            if (role === 'Doctor') {
                 return [
                     { id: 'new_rx', label: 'New Rx' },
                     { id: 'returned', label: 'Returned (Fix)' },
-                    { id: 'stock_out', label: 'Stock-Out (Alt)' },
                     { id: 'pending', label: 'Pending Review' },
                     { id: 'completed', label: 'Completed' },
                     { id: 'errors', label: 'Error History' }
                 ];
             }
-            if (role === 'Pharmacist') {
+            if (role === 'Pharmacist' || role === 'Admin') {
                 return [
                     { id: 'pending', label: 'Pending Review' },
+                    { id: 'stock_out', label: 'Stock-Out (Alt)' },
                     { id: 'nurse_pending', label: 'With Nurse' },
                     { id: 'completed', label: 'Completed' },
                     { id: 'errors', label: 'Error History' }
@@ -3333,7 +3330,12 @@ const tabs = getWfTabsForRole(role);
                             ${rows.map(m => wfMedRowHtml(m)).join('')}
                         </div>
                     </div>
-
+                    <div class="p-3 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-dashed border-emerald-400 dark:border-emerald-700">
+                        <label class="block text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-1">
+                            <i class="fa-solid fa-file-arrow-up mr-1"></i> Upload Prescription (Image / PDF - optional)
+                        </label>
+                        <input type="file" id="wf-rx-file" accept=".pdf,image/*" class="w-full text-xs text-gray-600 dark:text-gray-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 cursor-pointer">
+                    </div>
                     <div>
                         <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300">${isStockAlt ? 'Substitution Note for Pharmacist *' : (isResubmit ? 'Correction Note for Pharmacist *' : 'Clinical Notes (optional)')}</label>
                         <textarea id="wf-notes" rows="2" ${isResubmit ? 'required' : ''} class="mt-1 w-full p-2 text-sm border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" placeholder="${isStockAlt ? 'Explain which medicine was unavailable and the alternative chosen...' : (isResubmit ? 'Describe what you changed or why you added an alternative medicine...' : 'Allergies, SCr/eGFR, or special notes...')}"></textarea>
@@ -3396,19 +3398,20 @@ const tabs = getWfTabsForRole(role);
 
             const _demoHeader = _demoParts.length ? `[Patient: ${_demoParts.join(" | ")}]\n` : "";
             const _rawNotes = document.getElementById('wf-notes').value.trim();
-
+            const _rxFile = document.getElementById('wf-rx-file')?.files?.[0];
+            const _fileNote = _rxFile ? `[Attached Rx: ${_rxFile.name}]\n` : "";
             const body = isResubmit
                 ? {
                     diagnosis: document.getElementById('wf-diagnosis').value.trim(),
                     clinical_phase: document.getElementById('wf-phase').value,
-                    revision_note: _demoHeader + _rawNotes,
+                    revision_note: _demoHeader + _fileNote + _rawNotes,
                     items
                 }
                 : {
                     case_id: document.getElementById('wf-case-id').value.trim(),
                     diagnosis: document.getElementById('wf-diagnosis').value.trim(),
                     clinical_phase: document.getElementById('wf-phase').value,
-                    clinical_notes: _demoHeader + _rawNotes,
+                    clinical_notes: _demoHeader  + _fileNote + _rawNotes,
                     items
                 };
 
@@ -3498,6 +3501,10 @@ const tabs = getWfTabsForRole(role);
                     <div class="flex flex-wrap justify-end gap-2 pt-2 border-t dark:border-gray-700">
                         <button type="button" onclick="openWfReturnModal(${rx.id})" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white"><i class="fa-solid fa-rotate-left mr-1"></i> Return with Suggestion</button>
                         <button type="button" onclick="pharmacistApprove(${rx.id})" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"><i class="fa-solid fa-check mr-1"></i> Approve & Send to Nurse</button>
+                        <label class="px-3.5 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
+                            <i class="fa-solid fa-upload mr-1"></i> Upload Rx Copy
+                            <input type="file" accept=".pdf,image/*" class="hidden" onchange="showFloatingAlert('Rx Attached', this.files[0]?.name || 'File selected')">
+                        </label>
                     </div>
                 `;
             } else if ((role === 'Doctor' || role === 'Admin') && rx.status === 'returned_to_doctor') {
