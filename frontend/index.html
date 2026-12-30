@@ -3388,23 +3388,33 @@
                     items
                 }
                 const _pAge = document.getElementById("wf-patient-age")?.value.trim();
-const _pSex = document.getElementById("wf-patient-sex")?.value.trim();
-const _pWt = document.getElementById("wf-patient-weight")?.value.trim();
-const _pBp = document.getElementById("wf-vital-bp")?.value.trim();
+const _pAge = document.getElementById("wf-patient-age")?.value.trim();
+            const _pSex = document.getElementById("wf-patient-sex")?.value.trim();
+            const _pWt = document.getElementById("wf-patient-weight")?.value.trim();
+            const _pBp = document.getElementById("wf-vital-bp")?.value.trim();
 
-const _demoParts = [
-    _pAge ? `Age: ${_pAge}y` : "",
-    _pSex ? `Sex: ${_pSex}` : "",
-    _pWt ? `Weight: ${_pWt} kg` : "",
-    _pBp ? `BP: ${_pBp}` : ""
-].filter(Boolean);
+            const _demoParts = [
+                _pAge ? `Age: ${_pAge}y` : "",
+                _pSex ? `Sex: ${_pSex}` : "",
+                _pWt ? `Weight: ${_pWt} kg` : "",
+                _pBp ? `BP: ${_pBp}` : ""
+            ].filter(Boolean);
 
-const _demoHeader = _demoParts.length ? `[Patient: ${_demoParts.join(" | ")}]\n` : "";
-                : {
-                    case_id: document.getElementById('wf-case-id').value.trim(),
+            const _demoHeader = _demoParts.length ? `[Patient: ${_demoParts.join(" | ")}]\n` : "";
+            const _rawNotes = document.getElementById('wf-notes').value.trim();
+
+            const body = isResubmit
+                ? {
                     diagnosis: document.getElementById('wf-diagnosis').value.trim(),
                     clinical_phase: document.getElementById('wf-phase').value,
-                    notes: document.getElementById('wf-notes').value.trim(),
+                    revision_note: _demoHeader + _rawNotes,
+                    items
+                }
+                : {
+                    patient_ref: document.getElementById('wf-patient-ref').value.trim(),
+                    diagnosis: document.getElementById('wf-diagnosis').value.trim(),
+                    clinical_phase: document.getElementById('wf-phase').value,
+                    clinical_notes: _demoHeader + _rawNotes,
                     items
                 };
 
