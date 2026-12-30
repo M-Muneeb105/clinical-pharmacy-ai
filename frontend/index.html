@@ -2997,7 +2997,7 @@
             // Header mein sirf active role show hoga
             if (sub) sub.textContent = `${role} Workspace`;
 
-            const tabs = getWfTabsForRole(role);
+const tabs = getWfTabsForRole(role);
             if (!wfActiveTab || !tabs.some(t => t.id === wfActiveTab)) {
                 wfActiveTab = tabs[0].id;
             }
@@ -3299,6 +3299,31 @@
                         </div>
                     </div>
 
+                    <!-- Patient Demographics & Weight / BP -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Age (yrs)</label>
+                            <input type="number" id="wf-patient-age" min="0" max="130" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white" placeholder="e.g. 52">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Sex</label>
+                            <select id="wf-patient-sex" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white">
+                                <option value="">Select...</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Weight (kg)</label>
+                            <input type="number" id="wf-patient-weight" step="0.1" min="0" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white" placeholder="e.g. 70">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">BP (mmHg)</label>
+                            <input type="text" id="wf-vital-bp" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white" placeholder="120/80">
+                        </div>
+                    </div>
+
                     <div class="space-y-2">
                         <div class="flex items-center justify-between">
                             <label class="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">Medications</label>
@@ -3320,30 +3345,6 @@
                             <i class="fa-solid fa-paper-plane mr-1"></i> ${isStockAlt ? 'Send Alternative to Pharmacist' : (isResubmit ? 'Resubmit to Pharmacist' : 'Send to Pharmacist')}
                         </button>
                     </div>
-                    <!-- Patient Demographics & Weight / BP -->
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
-                    <div>
-                        <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Age (yrs)</label>
-                        <input type="number" id="wf-patient-age" min="0" max="130" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white" placeholder="e.g. 52">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Sex</label>
-                        <select id="wf-patient-sex" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white">
-                            <option value="">Select...</option>
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                            <option value="Other">Other</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Weight (kg)</label>
-                        <input type="number" id="wf-patient-weight" step="0.1" min="0" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white" placeholder="e.g. 70">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">BP (mmHg)</label>
-                        <input type="text" id="wf-vital-bp" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white" placeholder="120/80">
-                    </div>
-                </div>
                 </form>
             `;
         }
@@ -3380,15 +3381,8 @@
 
             const isResubmit = !!rxId;
             const url = isResubmit ? `${API_URL}/workflow/prescriptions/${rxId}/resubmit` : `${API_URL}/workflow/prescriptions`;
-            const body = isResubmit
-                ? {
-                    diagnosis: document.getElementById('wf-diagnosis').value.trim(),
-                    clinical_phase: document.getElementById('wf-phase').value,
-                    revision_note: document.getElementById('wf-notes').value.trim(),
-                    items
-                }
-                const _pAge = document.getElementById("wf-patient-age")?.value.trim();
-const _pAge = document.getElementById("wf-patient-age")?.value.trim();
+
+            const _pAge = document.getElementById("wf-patient-age")?.value.trim();
             const _pSex = document.getElementById("wf-patient-sex")?.value.trim();
             const _pWt = document.getElementById("wf-patient-weight")?.value.trim();
             const _pBp = document.getElementById("wf-vital-bp")?.value.trim();
@@ -3411,7 +3405,7 @@ const _pAge = document.getElementById("wf-patient-age")?.value.trim();
                     items
                 }
                 : {
-                    patient_ref: document.getElementById('wf-patient-ref').value.trim(),
+                    case_id: document.getElementById('wf-case-id').value.trim(),
                     diagnosis: document.getElementById('wf-diagnosis').value.trim(),
                     clinical_phase: document.getElementById('wf-phase').value,
                     clinical_notes: _demoHeader + _rawNotes,
@@ -3673,7 +3667,7 @@ const _pAge = document.getElementById("wf-patient-age")?.value.trim();
             }
         }
 
-       async function pharmacistReportStockOut(itemId, medName) {
+        async function pharmacistReportStockOut(itemId, medName) {
             const note = prompt(
                 `Report '${medName}' as Out of Stock.\nEnter note for Doctor:`,
                 "Medicine out of stock in pharmacy. Please prescribe an alternative."
@@ -3694,7 +3688,8 @@ const _pAge = document.getElementById("wf-patient-age")?.value.trim();
                 alert(data.detail || "Failed to report out-of-stock medicine.");
             }
         }
-// ---------------- PATIENT FILES COMPLETE SYSTEM ----------------
+
+        // ---------------- PATIENT FILES COMPLETE SYSTEM ----------------
         let pfActiveTab = "inpatient";
         const PF_STORAGE_KEY = "clinical_patient_files_v2";
 
@@ -3799,7 +3794,7 @@ const _pAge = document.getElementById("wf-patient-age")?.value.trim();
             switchPfTab(file.type);
         }
 
-     // ---- Auto-hiding Toast (3 seconds) ----
+        // ---- Auto-hiding Toast (3 seconds) ----
         function showPfToast(message, type = "success") {
             const box = document.getElementById("pf-toast-box");
             if (!box) return;
