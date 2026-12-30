@@ -3316,6 +3316,30 @@
                             <i class="fa-solid fa-paper-plane mr-1"></i> ${isStockAlt ? 'Send Alternative to Pharmacist' : (isResubmit ? 'Resubmit to Pharmacist' : 'Send to Pharmacist')}
                         </button>
                     </div>
+                    <!-- Patient Demographics & Weight / BP -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Age (yrs)</label>
+                        <input type="number" id="wf-patient-age" min="0" max="130" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white" placeholder="e.g. 52">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Sex</label>
+                        <select id="wf-patient-sex" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white">
+                            <option value="">Select...</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Weight (kg)</label>
+                        <input type="number" id="wf-patient-weight" step="0.1" min="0" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white" placeholder="e.g. 70">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">BP (mmHg)</label>
+                        <input type="text" id="wf-vital-bp" class="w-full p-2 text-xs sm:text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white" placeholder="120/80">
+                    </div>
+                </div>
                 </form>
             `;
         }
@@ -3359,6 +3383,19 @@
                     revision_note: document.getElementById('wf-notes').value.trim(),
                     items
                 }
+                const _pAge = document.getElementById("wf-patient-age")?.value.trim();
+const _pSex = document.getElementById("wf-patient-sex")?.value.trim();
+const _pWt = document.getElementById("wf-patient-weight")?.value.trim();
+const _pBp = document.getElementById("wf-vital-bp")?.value.trim();
+
+const _demoParts = [
+    _pAge ? `Age: ${_pAge}y` : "",
+    _pSex ? `Sex: ${_pSex}` : "",
+    _pWt ? `Weight: ${_pWt} kg` : "",
+    _pBp ? `BP: ${_pBp}` : ""
+].filter(Boolean);
+
+const _demoHeader = _demoParts.length ? `[Patient: ${_demoParts.join(" | ")}]\n` : "";
                 : {
                     case_id: document.getElementById('wf-case-id').value.trim(),
                     diagnosis: document.getElementById('wf-diagnosis').value.trim(),
