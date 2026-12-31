@@ -2584,7 +2584,28 @@
                 closeRenameModal();
             }
         }
+// 1.5. Check if user is asking for total admitted patients / list
+            if (/\b(kitn[ey]|how many|total|count|list)\b.*\b(patient|patients|admit|admitted|files)\b/i.test(message)) {
+                const allFiles = typeof getSavedPatientFiles === "function" ? getSavedPatientFiles() : [];
+                const active = allFiles.filter(f => f.status !== "discharged");
+                const inpatient = active.filter(f => f.type === "inpatient").length;
+                const surgical = active.filter(f => f.type === "surgical").length;
+                const discharged = allFiles.filter(f => f.status === "discharged").length;
 
+                const namesList = active.map((f, i) => `${i + 1}. **${f.case_id}** — ${f.name || "Unnamed"} (${f.type})`).join("\n") || "Koi active patient file nahi hai.";
+
+                appendMessage(
+                    `**Hospital Summary (Patient Files):**\n` +
+                    `- **Total Admitted (Active):** ${active.length}\n` +
+                    `  - Inpatient: ${inpatient}\n` +
+                    `  - Surgical: ${surgical}\n` +
+                    `- **Discharged:** ${discharged}\n\n` +
+                    `**Active Patients:**\n${namesList}`,
+                    "ai"
+                );
+                return;
+            }
+            
         // ---------------- Send Message ----------------
   async function processMessage(message) {
             const token = sessionStorage.getItem("token");
