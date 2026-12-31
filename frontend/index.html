@@ -2597,6 +2597,52 @@
             await processMessage(message);
         }
 
+        // 0. Auto-open & pre-fill Closed-Loop Workflow "New Rx" form from chat
+            if (/(work\s*flow|workflow).*(new\s*p|presc|rx|bano|banno|bana|create)/i.test(message)) {
+                const cidMatch = message.match(/(?:pt\s*(?:id)?[-\s]*)(\d+(?:\s*bed\s*\d+)?)/i);
+                const diagMatch = message.match(/diagnos(?:is|ed)?[:\s-]+([a-zA-Z0-9\s\-]+?)(?=\bclin|\bindoor|\bsurg|\bage\b|\bsex\b|\bbp\b|\bwt\b|$)/i);
+                const ageMatch = message.match(/\bage[:\s-]+(\d{1,3})/i);
+                const sexMatch = message.match(/\bsex[:\s-]+(male|female|m|f)\b/i);
+                const bpMatch = message.match(/\bbp[:\s-]+(\d{2,3}\s*\/\s*\d{2,3})/i);
+                const isSurg = /\b(surg|surgery|surgical|op|post-op|pre-op)\b/i.test(message);
+
+                const caseId = cidMatch ? `PT-${cidMatch[1].trim().replace(/\s+/g, ' ').toUpperCase()}` : "";
+                const diagnosis = diagMatch ? diagMatch[1].trim() : "";
+                const age = ageMatch ? ageMatch[1] : "";
+                const sex = sexMatch ? (sexMatch[1].toLowerCase().startsWith("f") ? "Female" : "Male") : "";
+                const bp = bpMatch ? bpMatch[1].trim() : "";
+
+                if (typeof openWorkflowBoard === "function") openWorkflowBoard();
+                if (typeof switchWfTab === "function") switchWfTab("new_rx");
+
+                setTimeout(() => {
+                    const setVal = (selectors, val) => {
+                        if (!val) return;
+                        for (const sel of selectors) {
+                            const el = document.querySelector(sel);
+                            if (el) { el.value = val; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); break; }
+                        }
+                    };
+                    setVal(['#wf-case-id', 'input[placeholder*="PT-104"]'], caseId);
+                    setVal(['#wf-diagnosis', 'input[placeholder*="sepsis"]'], diagnosis);
+                    setVal(['#wf-age', 'input[placeholder*="52"]'], age);
+                    setVal(['#wf-bp', 'input[placeholder*="120/80"]'], bp);
+                    setVal(['#wf-sex', 'select'], sex);
+                    setVal(['#wf-phase'], isSurg ? "Surgical" : "Indoor");
+                }, 250);
+
+                appendMessage(
+                    `**Closed-Loop Workflow → New Rx** form auto-fill kar diya gaya hai:\n` +
+                    `- **Case ID / Bed:** ${caseId || "—"}\n` +
+                    `- **Diagnosis:** ${diagnosis || "—"}\n` +
+                    `- **Clinical Phase:** ${isSurg ? "Surgical" : "Indoor"}\n` +
+                    `- **Age / Sex:** ${age || "—"} / ${sex || "—"}\n\n` +
+                    `Ab medicines add karke **Send to Pharmacist** press kar dein.`,
+                    "ai"
+                );
+                return;
+            }
+            
         async function processMessage(message) {
             const token = sessionStorage.getItem("token");
             if (!token) return logout();
