@@ -4095,34 +4095,79 @@ ${f.type === "surgical" ? `- **Pre-op:** ${f.preop || "N/A"}\n- **Intra-op (Oper
 - **Daily Notes:**\n${notes}`;
         }
 
-        function tryAutoAddPatientFileFromChat(text) {
+function tryAutoAddPatientFileFromChat(text) {
             const q = text.toLowerCase();
-            if (!/(?:patient file|file mein|files mein).*(?:add|save|daal|dal|shamil)/i.test(q)) {
-                return null;
-            }
-            // Extract Case ID (e.g., PT-10 Bed 3)
-            const cidMatch = text.match(/(pt[-\s]?\d+(?:\s*bed\s*\d+)?)/i);
-            const case_id = cidMatch ? cidMatch[1].toUpperCase() : `PT-${Date.now().toString().slice(-3)}`;
+            const isAddOrUpdate = /(add|save|enter|update|daal|dal|shamil|new\s*file|create)/i.test(q);
+            const mentionsFileOrPt = /(patient|pateint)\s*files?|\bpt[-\s]?\d+/i.test(q);
+            if (!isAddOrUpdate || !mentionsFileOrPt) return null;
 
-            // Extract common fields if user wrote them
-            const nameMatch = text.match(/name[:\s-]+([a-zA-Z\s]{2,30}?)(?=,|\bage\b|\bbp\b|\bdiag|\bsex\b|$)/i);
+            const files = getSavedPatientFiles();
+
+            // Extract Case ID (e.g. PT-303, pt 10, pt id 10)
+            const cidMatch = text.match(/(?:pt\s*(?:id)?[-\s]*)(\d+(?:\s*bed\s*\d+)?)/i);
+            const detectedCid = cidMatch ? `PT-${cidMatch[1].trim().toUpperCase()}` : null;
+
+            // Check if an existing patient file matches
+            let existing = detectedCid
+                ? files.find(f => (f.case_id || "").toUpperCase() === detectedCid)
+                : null;
+
+            // Extract fields
+            const nameMatch = text.match(/name[:\s-]+([a-zA-Z\s]{2,30}?)(?=,|\n|\bage\b|\bsex\b|\bbp\b|\bdiag|\bpt\b|$)/i);
             const ageMatch = text.match(/age[:\s-]+(\d{1,3})/i);
-            const bpMatch = text.match(/bp[:\s-]+(\d{2,3}\s*\/\s*\d{2,3})/i);
-            const diagMatch = text.match(/diagnos(?:is|ed)?[:\s-]+([^,\n.]+)/i);
+            const sexMatch = text.match(/\bsex[:\s-]+(male|female|m|f|other)\b/i);
+            const bpMatch = text.match(/\bbp[:\s-]+(\d{2,3}\s*\/\s*\d{2,3})/i);
+            const diagMatch = text.match(/diagnos(?:is|ed)?[:\s-]+([^\n,]+)/i);
+            const isSurgical = /\b(surg|surgery|surgical|operation|op|pre-op|post-op)\b/i.test(q);
 
-            // Also check Workflow prescriptions if available
+            const cleanSex = sexMatch
+                ? (sexMatch[1].toLowerCase() === "m" ? "Male" : (sexMatch[1].toLowerCase() === "f" ? "Female" : sexMatch[1]))
+                : "";
+
+            // --- CASE A: Update existing patient file ---
+            if (existing) {
+                if (nameMatch) existing.name = nameMatch[1].trim();
+                if (ageMatch || cleanSex) {
+                    const oldAgeSex = existing.age_sex || "";
+                    const newAge = ageMatch ? `${ageMatch[1]} yrs` : (oldAgeSex.match(/\d+\s*yrs/i)?.[0] || "");
+                    const newSex = cleanSex || (oldAgeSex.match(/\b(Male|Female|Other)\b/i)?.[0] || "");
+                    existing.age_sex = [newAge, newSex].filter(Boolean).join(" / ");
+                }
+                if (diagMatch) existing.diagnosis = diagMatch[1].trim();
+                if (isSurgical) existing.type = "surgical";
+                if (bpMatch) {
+                    existing.vitals = existing.vitals || [];
+                    existing.vitals.unshift({ time: new Date().toISOString(), bp: bpMatch[1].trim(), hr: "-", temp: "-", spo2: "-", rr: "-", rbs: "-" });
+                }
+                existing.daily_notes = existing.daily_notes || [];
+                existing.daily_notes.unshift({
+                    time: new Date().toISOString(),
+                    author: sessionStorage.getItem("user_role") || "Chat AI",
+                    text: `Updated via Chat: ${text}`
+                });
+                savePatientFiles(files);
+                if (typeof showPfToast === "function") showPfToast(`Patient file ${existing.case_id} updated!`);
+                return existing;
+            }
+
+            // --- CASE B: Create new patient file ---
+            const case_id = detectedCid || `PT-${Date.now().toString().slice(-3)}`;
             const wfMatch = (typeof wfPrescriptions !== "undefined" ? wfPrescriptions : []).find(
                 r => (r.case_id || "").toLowerCase().includes(case_id.toLowerCase().split(" ")[0])
             );
+
+            const ageSexParts = [];
+            if (ageMatch) ageSexParts.push(`${ageMatch[1]} yrs`);
+            if (cleanSex) ageSexParts.push(cleanSex);
 
             const newFile = {
                 id: Date.now(),
                 case_id: wfMatch ? wfMatch.case_id : case_id,
                 name: nameMatch ? nameMatch[1].trim() : "From Chat",
-                type: (wfMatch && /op|surg/i.test(wfMatch.clinical_phase || "")) ? "surgical" : "inpatient",
+                type: (isSurgical || (wfMatch && /op|surg/i.test(wfMatch.clinical_phase || ""))) ? "surgical" : "inpatient",
                 status: "active",
                 diagnosis: diagMatch ? diagMatch[1].trim() : (wfMatch ? wfMatch.diagnosis : "Pending"),
-                age_sex: ageMatch ? `${ageMatch[1]} yrs` : "",
+                age_sex: ageSexParts.join(" / "),
                 preop: "",
                 intraop: "",
                 postop: "",
@@ -4136,7 +4181,6 @@ ${f.type === "surgical" ? `- **Pre-op:** ${f.preop || "N/A"}\n- **Intra-op (Oper
                 created_at: new Date().toISOString()
             };
 
-            const files = getSavedPatientFiles();
             files.unshift(newFile);
             savePatientFiles(files);
             if (typeof showPfToast === "function") showPfToast(`Patient file ${newFile.case_id} saved!`);
