@@ -145,7 +145,7 @@
         }
     </script>
 </head>
-<body class="bg-gray-100 dark:bg-gray-900 h-[100dvh] w-full flex items-center justify-center font-sans overflow-hidden transition-colors duration-300">
+<body class="bg-gray-100 dark:bg-gray-900 h-[100dvh] w-screen overflow-hidden m-0 p-0">
 
     <!-- GLOBAL FLOATING TOAST CONTAINER (New User & Workflow Live Alerts) -->
     <div id="floating-toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none"></div>
@@ -576,7 +576,7 @@
         </div>
     </div>
     <!-- ================= MAIN CHAT APP CONTAINER (With Sidebar) ================= -->
-    <div id="chat-screen" class="hidden w-full max-w-6xl h-[100dvh] md:h-[95dvh] bg-white dark:bg-gray-800 md:rounded-2xl shadow-xl flex overflow-hidden transition-colors duration-300 relative">
+    <div id="chat-screen" class="hidden w-full h-[100dvh] md:h-[95dvh] bg-white dark:bg-gray-800 md:rounded-2xl shadow-xl flex overflow-hidden transition-colors duration-300 relative">
         
         <!-- SIDEBAR BACKDROP (For Mobile) -->
         <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/50 z-40 hidden md:hidden transition-opacity duration-300"></div>
@@ -2640,6 +2640,15 @@
                 return;
             }
 
+            // Clean Central Router for Workflow, Patient Files & Status
+            if (typeof handleSmartChatCommand === "function") {
+                const localReply = await handleSmartChatCommand(message);
+                if (localReply) {
+                    appendMessage(localReply, "ai");
+                    return;
+                }
+            }
+
             // 2. Check if user is asking for / about a specific patient file
             let queryToSend = message;
             if (typeof findPatientFileFromQuery === "function") {
@@ -4486,7 +4495,60 @@ ${(f.med_orders && f.med_orders.length) ? `
             `).join("");
         }
         // ---------------- END PATIENT FILES ----------------
-        
+        // ==================== CENTRAL CHAT COMMAND ROUTER ====================
+        async function handleSmartChatCommand(message) {
+            const q = message.toLowerCase();
+
+            // 1. Auto-open & pre-fill Closed-Loop Workflow "New Rx"
+            if (/(closed\s*loop|work\s*flow|workflow)/i.test(q) && /(new|add|bano|banno|bana|create|daal|dal|enter|rx|presc|pateint|patient)/i.test(q)) {
+                if (typeof handleWorkflowNewRxFromChat === "function") {
+                    return handleWorkflowNewRxFromChat(message);
+                }
+            }
+
+            // 2. Workflow Actions: Send to Pharmacist / Approve / Reject / Suggest / Send to Nurse / Status
+            if (/(send\s*to\s*pharmacist|pharmacist\s*ko\s*bhej|approve|reject|suggest|send\s*to\s*nurse|nurse\s*ko\s*bhej|pending|forwarded|doctor\s*response|status)/i.test(q)) {
+                if (typeof handleWorkflowActionFromChat === "function") {
+                    const res = await handleWorkflowActionFromChat(message);
+                    if (res) return res;
+                }
+            }
+
+            // 3. Patient Files: Create / Update / Daily Note / Vitals / Med & Duration / Therapy Change / Discharge
+            if (typeof tryAutoAddPatientFileFromChat === "function") {
+                const pf = tryAutoAddPatientFileFromChat(message);
+                if (pf) {
+                    return `Patient File **${pf.case_id}** update/save kar di gayi hai!\n\n` + formatPatientFileForChat(pf);
+                }
+            }
+
+            // 4. Hospital Admitted Patients Summary / List
+            if (/(kitn[ey]|how many|total|count|list).*(patient|pateint|admit|indoor|surg|file)|(patient|pateint|admit|indoor|surg).*(kitn[ey]|count|total|list)/i.test(q)) {
+                const allFiles = typeof getSavedPatientFiles === "function" ? getSavedPatientFiles() : [];
+                const active = allFiles.filter(f => f.status !== "discharged");
+                const inpatient = active.filter(f => f.type === "inpatient").length;
+                const surgical = active.filter(f => f.type === "surgical").length;
+                const discharged = allFiles.filter(f => f.status === "discharged").length;
+                const namesList = active.map((f, i) => `${i + 1}. **${f.case_id}** — ${f.name || "Unnamed"} (${f.type})`).join("\n") || "Koi active patient file nahi hai.";
+
+                return `**Hospital Summary (Patient Files):**\n` +
+                       `- **Total Admitted (Active):** ${active.length}\n` +
+                       `  - Inpatient: ${inpatient}\n` +
+                       `  - Surgical: ${surgical}\n` +
+                       `- **Discharged:** ${discharged}\n\n` +
+                       `**Active Patients:**\n${namesList}`;
+            }
+
+            // 5. Direct Patient File View ("patient no 1 ki file do")
+            if (typeof findPatientFileFromQuery === "function") {
+                const matched = findPatientFileFromQuery(message);
+                if (matched && /\b(file\s*(do|de|batao|dikhao|show|open|chahiye)|show\s*file|get\s*file)\b/i.test(q)) {
+                    return formatPatientFileForChat(matched);
+                }
+            }
+
+            return null; // Not a local command -> pass to AI backend
+        }
     </script>
 </body>
 </html>
