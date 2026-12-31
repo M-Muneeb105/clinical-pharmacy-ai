@@ -2657,7 +2657,19 @@
                 appendMessage(`Error connecting to server: ${reason}`, "ai");
             }
         }
-        
+        // ---------------- Send Message ----------------
+        async function sendMessage() {
+            const input = document.getElementById("chat-input");
+            const message = input.value.trim();
+            if (!message) return;
+
+            stopVoiceRecognition(true);
+            input.value = "";
+            input.style.height = '44px';
+
+            await processMessage(message);
+        }
+
         // ---------------- UI Helpers (Mobile Touch-Friendly) ----------------
         function appendMessage(text, sender, isLoading = false, animate = true) {
             const chatBox = document.getElementById("chat-box");
