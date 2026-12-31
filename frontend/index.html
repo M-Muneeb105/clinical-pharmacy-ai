@@ -2584,8 +2584,40 @@
                 closeRenameModal();
             }
         }
-// 1.5. Check if user is asking for total admitted patients / list
-            if (/\b(kitn[ey]|how many|total|count|list)\b.*\b(patient|patients|admit|admitted|files)\b/i.test(message)) {
+// ---------------- Send Message ----------------
+        async function sendMessage() {
+            const input = document.getElementById("chat-input");
+            const message = input.value.trim();
+            if (!message) return;
+
+            stopVoiceRecognition(true);
+            input.value = "";
+            input.style.height = '44px';
+
+            await processMessage(message);
+        }
+
+        async function processMessage(message) {
+            const token = sessionStorage.getItem("token");
+            if (!token) return logout();
+
+            appendMessage(message, "user");
+
+            // 1. Auto-add patient data into Patient Files via chat
+            if (typeof tryAutoAddPatientFileFromChat === "function") {
+                const addedFile = tryAutoAddPatientFileFromChat(message);
+                if (addedFile) {
+                    appendMessage(
+                        `Patient File **${addedFile.case_id}** save kar di gayi hai!\n\n` +
+                        formatPatientFileForChat(addedFile),
+                        "ai"
+                    );
+                    return;
+                }
+            }
+
+            // 1.5. Check if user is asking for total admitted patients / list
+            if (/\b(kitn[ey]|how many|total|count|list)\b.*\b(patient|patients|admit|admitted|files)\b|\b(patient|patients|admit|admitted)\b.*\b(list|kitn[ey]|count|total)\b/i.test(message)) {
                 const allFiles = typeof getSavedPatientFiles === "function" ? getSavedPatientFiles() : [];
                 const active = allFiles.filter(f => f.status !== "discharged");
                 const inpatient = active.filter(f => f.type === "inpatient").length;
@@ -2604,26 +2636,6 @@
                     "ai"
                 );
                 return;
-            }
-            
-        // ---------------- Send Message ----------------
-  async function processMessage(message) {
-            const token = sessionStorage.getItem("token");
-            if (!token) return logout();
-
-            appendMessage(message, "user");
-
-            // 1. Auto-add patient data into Patient Files via chat
-            if (typeof tryAutoAddPatientFileFromChat === "function") {
-                const addedFile = tryAutoAddPatientFileFromChat(message);
-                if (addedFile) {
-                    appendMessage(
-                        `Patient File **${addedFile.case_id}** save kar di gayi hai!\n\n` +
-                        formatPatientFileForChat(addedFile),
-                        "ai"
-                    );
-                    return;
-                }
             }
 
             // 2. Check if user is asking for / about a specific patient file
@@ -2677,18 +2689,6 @@
                 const reason = err && err.message ? err.message : "Network error";
                 appendMessage(`Error connecting to server: ${reason}`, "ai");
             }
-        }
-        // ---------------- Send Message ----------------
-        async function sendMessage() {
-            const input = document.getElementById("chat-input");
-            const message = input.value.trim();
-            if (!message) return;
-
-            stopVoiceRecognition(true);
-            input.value = "";
-            input.style.height = '44px';
-
-            await processMessage(message);
         }
 
         // ---------------- UI Helpers (Mobile Touch-Friendly) ----------------
