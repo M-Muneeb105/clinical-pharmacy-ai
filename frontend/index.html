@@ -4672,7 +4672,7 @@ ${(f.med_orders && f.med_orders.length) ? `
                    `Ab medicines check karke **Send to Pharmacist** press kar dein.`;
         }
 
-        // ==================== REAL-TIME AI ACTION EXECUTOR ====================
+   // ==================== REAL-TIME AI ACTION EXECUTOR ====================
         function executeAiAction(action) {
             if (!action || !action.type) return;
             console.log("[AI Action]", action);
@@ -4714,8 +4714,8 @@ ${(f.med_orders && f.med_orders.length) ? `
                         openWorkflowScreen();
                     } else if (action.screen === "patient_files" && typeof openPatientFilesScreen === "function") {
                         openPatientFilesScreen();
-                    } else if (action.screen === "case_solver" && typeof openCaseSolver === "function") {
-                        openCaseSolver();
+                    } else if (action.screen === "case_solver" && typeof openCaseSolverModal === "function") {
+                        openCaseSolverModal();
                     } else if (action.screen === "chat") {
                         closeAllToChat();
                     }
