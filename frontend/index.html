@@ -3087,23 +3087,42 @@
         }
 
         function openWorkflowScreen() {
-            document.getElementById("chat-screen")?.classList.add("hidden");
-            document.getElementById("admin-screen")?.classList.add("hidden");
-            document.getElementById("patient-files-screen")?.classList.add("hidden");
-            document.getElementById("workflow-screen")?.classList.remove("hidden");
+            const chatScreen = document.getElementById("chat-screen");
+            const workflowScreen = document.getElementById("workflow-screen");
             const sidebar = document.getElementById('sidebar');
             const backdrop = document.getElementById('sidebar-backdrop');
-            if (window.innerWidth < 768 && sidebar && backdrop) {
-                sidebar.classList.add('-translate-x-full');
-                backdrop.classList.add('hidden');
+
+            document.getElementById("admin-screen")?.classList.add("hidden");
+            document.getElementById("patient-files-screen")?.classList.add("hidden");
+
+            if (window.innerWidth >= 768) {
+                // Desktop Split-Screen: Chat Left Side (side menu style) + Workflow Right Side
+                if (sidebar) sidebar.classList.add("hidden");
+                if (chatScreen) {
+                    chatScreen.classList.remove("hidden");
+                    chatScreen.style.width = "360px";
+                    chatScreen.style.minWidth = "320px";
+                    chatScreen.style.maxWidth = "380px";
+                    chatScreen.style.flex = "0 0 360px";
+                    chatScreen.style.borderRight = "2px solid #cbd5e1";
+                }
+                if (workflowScreen) {
+                    workflowScreen.classList.remove("hidden");
+                    workflowScreen.style.flex = "1";
+                    workflowScreen.style.minWidth = "0";
+                }
+            } else {
+                // Mobile: Full-screen Workflow (close sidebar drawer)
+                if (sidebar && backdrop) {
+                    sidebar.classList.add('-translate-x-full');
+                    backdrop.classList.add('hidden');
+                }
+                if (chatScreen) chatScreen.classList.add("hidden");
+                if (workflowScreen) workflowScreen.classList.remove("hidden");
             }
-            document.getElementById('chat-screen').classList.add('hidden');
-            document.getElementById('admin-screen').classList.add('hidden');
-            document.getElementById('workflow-screen').classList.remove('hidden');
 
             const role = getWfRole();
             const sub = document.getElementById('wf-role-subtitle');
-            // Header mein sirf active role show hoga
             if (sub) sub.textContent = `${role} Workspace`;
 
 const tabs = getWfTabsForRole(role);
