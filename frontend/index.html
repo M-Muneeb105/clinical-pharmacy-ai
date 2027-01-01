@@ -4500,7 +4500,21 @@ ${(f.med_orders && f.med_orders.length) ? `
         // ==================== CENTRAL CHAT COMMAND ROUTER ====================
         async function handleSmartChatCommand(message) {
             const q = message.toLowerCase();
-
+         
+            // 0. Direct Open Commands (Workflow / Patient Files / Case Solver)
+            if (/(work\s*flow|workflow)/i.test(q) && /(open|khol|show|dikha)/i.test(q)) {
+                if (typeof openWorkflowBoard === "function") openWorkflowBoard();
+                return "**Workflow Board** open kar diya gaya hai!";
+            }
+            if (/(patient\s*file|pateint\s*file)/i.test(q) && /(open|khol|show|dikha)/i.test(q)) {
+                if (typeof openPatientFiles === "function") openPatientFiles();
+                return "**Patient Files** open kar di gayi hain!";
+            }
+            if (/(case\s*solver)/i.test(q) && /(open|khol|show|dikha)/i.test(q)) {
+                if (typeof openCaseSolver === "function") openCaseSolver();
+                return "**Case Solver** open kar diya gaya hai!";
+            }
+            
             // 1. Auto-open & pre-fill Closed-Loop Workflow "New Rx"
 // 1. Open Workflow Board / Pre-fill New Rx from chat
             if (/(closed\s*loop|work\s*flow|workflow)/i.test(q) && /(open|khol|show|dikha|new|add|bano|banno|bana|create|daal|dal|enter|rx|presc|pateint|patient)/i.test(q)) {
@@ -4508,7 +4522,7 @@ ${(f.med_orders && f.med_orders.length) ? `
                     return handleWorkflowNewRxFromChat(message);
                 }
             }
-            
+
             // 2. Workflow Actions: Send to Pharmacist / Approve / Reject / Suggest / Send to Nurse / Status
             if (/(send\s*to\s*pharmacist|pharmacist\s*ko\s*bhej|approve|reject|suggest|send\s*to\s*nurse|nurse\s*ko\s*bhej|pending|forwarded|doctor\s*response|status)/i.test(q)) {
                 if (typeof handleWorkflowActionFromChat === "function") {
