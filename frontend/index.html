@@ -2738,6 +2738,9 @@
                 if (response.ok && data && typeof data.answer === 'string') {
                     currentConversationId = data.conversation_id;
                     appendMessage(data.answer, "ai");
+                    if (data.action && typeof executeAiAction === "function") {
+                        executeAiAction(data.action);
+                    }
                     loadChatHistory();
                 } else {
                     appendMessage("Error " + formatHttpError(response, data, rawText, "Failed to get response"), "ai");
@@ -4667,6 +4670,67 @@ ${(f.med_orders && f.med_orders.length) ? `
                    `- **Age / Sex:** ${age || "—"} / ${sex || "—"}\n` +
                    `- **Weight / BP:** ${weight || "—"} kg / ${bp || "—"}\n\n` +
                    `Ab medicines check karke **Send to Pharmacist** press kar dein.`;
+        }
+
+        // ==================== REAL-TIME AI ACTION EXECUTOR ====================
+        function executeAiAction(action) {
+            if (!action || !action.type) return;
+            console.log("[AI Action]", action);
+
+            const setVal = (selectors, val) => {
+                if (!val) return;
+                for (const sel of selectors) {
+                    const el = document.querySelector(sel);
+                    if (el) {
+                        el.value = val;
+                        el.dispatchEvent(new Event("input", { bubbles: true }));
+                        el.dispatchEvent(new Event("change", { bubbles: true }));
+                        break;
+                    }
+                }
+            };
+
+            switch (action.type) {
+                case "open_screen":
+                    if (action.screen === "workflow" && typeof openWorkflowScreen === "function") {
+                        openWorkflowScreen();
+                    } else if (action.screen === "patient_files" && typeof openPatientFilesScreen === "function") {
+                        openPatientFilesScreen();
+                    } else if (action.screen === "case_solver" && typeof openCaseSolver === "function") {
+                        openCaseSolver();
+                    } else if (action.screen === "chat" && typeof enableSplitScreenMode === "function") {
+                        enableSplitScreenMode(false);
+                    }
+                    break;
+
+                case "fill_workflow_new_rx":
+                    if (typeof openWorkflowScreen === "function") openWorkflowScreen();
+                    if (typeof switchWfTab === "function") switchWfTab("new_rx");
+                    setTimeout(() => {
+                        setVal(['#wf-case-id', 'input[placeholder*="PT-104"]'], action.case_id);
+                        setVal(['#wf-diagnosis', 'input[placeholder*="sepsis"]'], action.diagnosis);
+                        setVal(['#wf-age', 'input[placeholder*="52"]'], action.age);
+                        setVal(['#wf-weight', 'input[placeholder*="70"]'], action.weight);
+                        setVal(['#wf-bp', 'input[placeholder*="120/80"]'], action.bp);
+                        setVal(['#wf-sex', 'select'], action.sex);
+                        setVal(['#wf-phase'], action.phase || "Indoor");
+                        const notesText = [action.name ? `Patient Name: ${action.name}` : "", action.notes || ""]
+                            .filter(Boolean).join(" | ");
+                        setVal(['#wf-notes', 'textarea'], notesText);
+                    }, 250);
+                    break;
+
+                case "workflow_action":
+                    if (typeof openWorkflowScreen === "function") openWorkflowScreen();
+                    if (action.command === "check_pending" && typeof switchWfTab === "function") {
+                        switchWfTab("pending_review");
+                    }
+                    break;
+
+                case "upsert_patient_file":
+                    if (typeof openPatientFilesScreen === "function") openPatientFilesScreen();
+                    break;
+            }
         }
     </script>
 </body>
