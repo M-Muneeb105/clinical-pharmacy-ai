@@ -2649,6 +2649,8 @@
                 }
             }
 
+
+
             // 2. Check if user is asking for / about a specific patient file
             let queryToSend = message;
             if (typeof findPatientFileFromQuery === "function") {
@@ -4500,12 +4502,13 @@ ${(f.med_orders && f.med_orders.length) ? `
             const q = message.toLowerCase();
 
             // 1. Auto-open & pre-fill Closed-Loop Workflow "New Rx"
-            if (/(closed\s*loop|work\s*flow|workflow)/i.test(q) && /(new|add|bano|banno|bana|create|daal|dal|enter|rx|presc|pateint|patient)/i.test(q)) {
+// 1. Open Workflow Board / Pre-fill New Rx from chat
+            if (/(closed\s*loop|work\s*flow|workflow)/i.test(q) && /(open|khol|show|dikha|new|add|bano|banno|bana|create|daal|dal|enter|rx|presc|pateint|patient)/i.test(q)) {
                 if (typeof handleWorkflowNewRxFromChat === "function") {
                     return handleWorkflowNewRxFromChat(message);
                 }
             }
-
+            
             // 2. Workflow Actions: Send to Pharmacist / Approve / Reject / Suggest / Send to Nurse / Status
             if (/(send\s*to\s*pharmacist|pharmacist\s*ko\s*bhej|approve|reject|suggest|send\s*to\s*nurse|nurse\s*ko\s*bhej|pending|forwarded|doctor\s*response|status)/i.test(q)) {
                 if (typeof handleWorkflowActionFromChat === "function") {
