@@ -3876,7 +3876,7 @@ function getWfTabsForRole(role) {
                 if (chatScreen) chatScreen.classList.add("hidden");
                 if (pfScreen) pfScreen.classList.remove("hidden");
             }
-
+        }
         function closePatientFilesScreen() {
             document.getElementById("patient-files-screen")?.classList.add("hidden");
             const role = sessionStorage.getItem("user_role");
