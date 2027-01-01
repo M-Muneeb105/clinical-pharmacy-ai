@@ -2641,7 +2641,7 @@
             }
 
             // Clean Central Router for Workflow, Patient Files & Status
-            if (typeof handleSmartChatCommand === "function") {
+            if (typeof openWorkflowScreen === "function") openWorkflowScreen();{
                 const localReply = await handleSmartChatCommand(message);
                 if (localReply) {
                     appendMessage(localReply, "ai");
@@ -4503,7 +4503,7 @@ ${(f.med_orders && f.med_orders.length) ? `
          
             // 0. Direct Open Commands (Workflow / Patient Files / Case Solver)
             if (/(work\s*flow|workflow)/i.test(q) && /(open|khol|show|dikha)/i.test(q)) {
-                if (typeof openWorkflowBoard === "function") openWorkflowBoard();
+                if (typeof openWorkflowScreen === "function") openWorkflowScreen();
                 return "**Workflow Board** open kar diya gaya hai!";
             }
             if (/(patient\s*file|pateint\s*file)/i.test(q) && /(open|khol|show|dikha)/i.test(q)) {
@@ -4514,11 +4514,11 @@ ${(f.med_orders && f.med_orders.length) ? `
                 if (typeof openCaseSolver === "function") openCaseSolver();
                 return "**Case Solver** open kar diya gaya hai!";
             }
-            
+
             // 1. Auto-open & pre-fill Closed-Loop Workflow "New Rx"
 // 1. Open Workflow Board / Pre-fill New Rx from chat
             if (/(closed\s*loop|work\s*flow|workflow)/i.test(q) && /(open|khol|show|dikha|new|add|bano|banno|bana|create|daal|dal|enter|rx|presc|pateint|patient)/i.test(q)) {
-                if (typeof handleWorkflowNewRxFromChat === "function") {
+                if (typeof openWorkflowScreen === "function") openWorkflowScreen(); {
                     return handleWorkflowNewRxFromChat(message);
                 }
             }
@@ -4587,7 +4587,7 @@ ${(f.med_orders && f.med_orders.length) ? `
             const diagnosis = diagMatch ? diagMatch[1].trim() : "";
             const phase = isSurg ? "Surgical" : "Indoor";
 
-            if (typeof openWorkflowBoard === "function") openWorkflowBoard();
+            if (typeof openWorkflowScreen === "function") openWorkflowScreen();
             if (typeof switchWfTab === "function") switchWfTab("new_rx");
 
             setTimeout(() => {
