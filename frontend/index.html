@@ -3844,18 +3844,38 @@ function getWfTabsForRole(role) {
             localStorage.setItem(PF_STORAGE_KEY, JSON.stringify(files));
         }
 
-        function openPatientFilesScreen() {
-            document.getElementById("chat-screen")?.classList.add("hidden");
+ function openPatientFilesScreen() {
+            const chatScreen = document.getElementById("chat-screen");
+            const pfScreen = document.getElementById("patient-files-screen");
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+
             document.getElementById("admin-screen")?.classList.add("hidden");
             document.getElementById("workflow-screen")?.classList.add("hidden");
-            document.getElementById("patient-files-screen")?.classList.remove("hidden");
 
-            if (window.innerWidth < 768) {
-                document.getElementById("sidebar")?.classList.add("-translate-x-full");
-                document.getElementById("sidebar-backdrop")?.classList.add("hidden");
+            if (window.innerWidth >= 768) {
+                if (sidebar) sidebar.classList.add("hidden");
+                if (chatScreen) {
+                    chatScreen.classList.remove("hidden");
+                    chatScreen.style.width = "360px";
+                    chatScreen.style.minWidth = "320px";
+                    chatScreen.style.maxWidth = "380px";
+                    chatScreen.style.flex = "0 0 360px";
+                    chatScreen.style.borderRight = "2px solid #cbd5e1";
+                }
+                if (pfScreen) {
+                    pfScreen.classList.remove("hidden");
+                    pfScreen.style.flex = "1";
+                    pfScreen.style.minWidth = "0";
+                }
+            } else {
+                if (sidebar && backdrop) {
+                    sidebar.classList.add('-translate-x-full');
+                    backdrop.classList.add('hidden');
+                }
+                if (chatScreen) chatScreen.classList.add("hidden");
+                if (pfScreen) pfScreen.classList.remove("hidden");
             }
-            renderPatientFiles();
-        }
 
         function closePatientFilesScreen() {
             document.getElementById("patient-files-screen")?.classList.add("hidden");
@@ -4526,9 +4546,10 @@ ${(f.med_orders && f.med_orders.length) ? `
                 return "**Workflow Board** open kar diya gaya hai!";
             }
             if (/(patient\s*file|pateint\s*file)/i.test(q) && /(open|khol|show|dikha)/i.test(q)) {
-                if (typeof openPatientFiles === "function") openPatientFiles();
-                return "**Patient Files** open kar di gayi hain!";
-            }
+    if (typeof openPatientFilesScreen === "function") openPatientFilesScreen();
+    return "**Patient Files** open kar di gayi hain!";
+}
+
             if (/(case\s*solver)/i.test(q) && /(open|khol|show|dikha)/i.test(q)) {
                 if (typeof openCaseSolver === "function") openCaseSolver();
                 return "**Case Solver** open kar diya gaya hai!";
